@@ -74,6 +74,11 @@
                                         {% render_field form.telefono class="form-control ps-5 rounded-3" placeholder="+593 99 999 9999" %}
                                     </div>
                                 </div>
+                                <div class="col-md-6 mb-4">
+                                    <label class="form-label fw-bold text-dark small" for="{{ form.numero_registro_abogado.id_for_label }}">Número de registro profesional</label>
+                                    {% render_field form.numero_registro_abogado class="form-control rounded-3" %}
+                                    <small class="form-text text-muted">Ingresa tu matrícula o registro profesional.</small>
+                                </div>
                                 <div class="col-12 mb-4">
                                     <label class="form-label fw-bold text-dark small">Biografía / Resumen Profesional</label>
                                     {% render_field form.bio class="form-control rounded-4" rows="4" placeholder="Breve descripción de su trayectoria..." %}

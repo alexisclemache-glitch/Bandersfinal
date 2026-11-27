@@ -1,6 +1,8 @@
 import os
-from django.db import models
 from django.conf import settings
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 # --- FUNCIONES DE AYUDA ---
 
@@ -98,3 +100,13 @@ class DocumentoExpediente(models.Model):
     class Meta:
         verbose_name = "Documento"
         verbose_name_plural = "Documentos"
+
+
+@receiver(post_delete, sender=DocumentoExpediente)
+def remove_document_file(sender, instance, **kwargs):
+    if instance.archivo:
+        storage = instance.archivo.storage
+        file_name = instance.archivo.name
+        transaction.on_commit(
+            lambda storage=storage, file_name=file_name: storage.delete(file_name)
+        )

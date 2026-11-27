@@ -1,15 +1,34 @@
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
 from .models import Perfil, DocumentoAdjunto, NotaKeep
+from proyectoBanders.file_validation import validate_document_upload
 
 class PerfilForm(forms.ModelForm):
     """Formulario para actualizar los datos del abogado, incluyendo fotos."""
     class Meta:
         model = Perfil
-        fields = ['especialidad', 'telefono', 'bio', 'foto', 'portada', 'hoja_vida']
+        fields = [
+            'especialidad',
+            'numero_registro_abogado',
+            'ciudad',
+            'telefono',
+            'bio',
+            'foto',
+            'portada',
+            'hoja_vida',
+        ]
         widgets = {
             'especialidad': forms.TextInput(attrs={
                 'class': 'form-control rounded-pill',
                 'placeholder': 'Ej: Especialista en Derecho Civil'
+            }),
+            'numero_registro_abogado': forms.TextInput(attrs={
+                'class': 'form-control rounded-pill',
+                'placeholder': 'Número de registro profesional'
+            }),
+            'ciudad': forms.TextInput(attrs={
+                'class': 'form-control rounded-pill',
+                'placeholder': 'Ciudad o sede'
             }),
             'telefono': forms.TextInput(attrs={
                 'class': 'form-control rounded-pill',
@@ -25,6 +44,12 @@ class PerfilForm(forms.ModelForm):
             'hoja_vida': forms.FileInput(attrs={'class': 'form-control'}),
         }
 
+    def clean_hoja_vida(self):
+        archivo = self.cleaned_data.get('hoja_vida')
+        if isinstance(archivo, UploadedFile):
+            validate_document_upload(archivo)
+        return archivo
+
 
 class DocumentoForm(forms.ModelForm):
     """Formulario para subir archivos a la Bóveda."""
@@ -38,6 +63,12 @@ class DocumentoForm(forms.ModelForm):
             }),
             'archivo': forms.FileInput(attrs={'class': 'form-control'}),
         }
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data.get('archivo')
+        if archivo:
+            validate_document_upload(archivo)
+        return archivo
 
 
 class NotaKeepForm(forms.ModelForm):

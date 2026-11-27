@@ -6,6 +6,7 @@ local_settings.py
 
 # Archivos de Medios y Privacidad (Fotos de personas)
 media/
+private_media/
 perfiles/
 clientes/
 

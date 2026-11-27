@@ -10,6 +10,9 @@ ROLES_CHOICES = [
     ('contador', _('Contador')),
     ('administrador', _('Administrador')),
     ('marketing', _('Marketing')),
+    ('inmobiliaria', _('Inmobiliaria')),
+    ('migracion', _('Migración')),
+    ('ventas', _('Ventas')),
 ]
 
 

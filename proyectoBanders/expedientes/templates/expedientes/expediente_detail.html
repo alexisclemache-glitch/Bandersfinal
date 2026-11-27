@@ -1,0 +1,144 @@
+{% extends "vertical.html" %}
+
+{% block title %}Expediente {{ expediente.titulo }} | Banders{% endblock %}
+
+{% block extra_css %}
+<style>
+    .expediente-detail-page {
+        padding-top: 5rem !important;
+        padding-bottom: 3rem;
+        max-width: 1500px;
+    }
+
+    .case-detail-heading {
+        border-bottom: 1px solid #e8edf4;
+        padding-bottom: 1.25rem;
+    }
+
+    .case-detail-card {
+        border-radius: 1.25rem;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, .06);
+    }
+
+    @media (max-width: 767.98px) {
+        .expediente-detail-page { padding-top: 4.5rem !important; }
+    }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="container-fluid expediente-detail-page">
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 case-detail-heading">
+        <div>
+            <p class="text-primary text-uppercase fw-bold small mb-1">Expediente</p>
+            <h2 class="fw-bold text-dark mb-1">{{ expediente.titulo }}</h2>
+            <span class="badge bg-light text-dark">{{ expediente.get_tipo_expediente_display }}</span>
+            <span class="badge bg-primary-subtle text-primary">{{ expediente.get_estado_display }}</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'expedientes:descargar_expediente' expediente.pk %}" class="btn btn-outline-success rounded-pill">
+                Descargar escrito PDF
+            </a>
+            <a href="{% url 'expedientes:editar_expediente' expediente.pk %}" class="btn btn-outline-primary rounded-pill">
+                Editar datos
+            </a>
+            <form method="post"
+                  action="{% url 'expedientes:eliminar_expediente' expediente.pk %}"
+                  onsubmit="return confirm('La solicitud será enviada al Back Office. El expediente no se borrará hasta que el superusuario la apruebe. ¿Continuar?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger rounded-pill">
+                    Solicitar eliminación
+                </button>
+            </form>
+            <a href="{% url 'clientes:detail' expediente.cliente_id %}" class="btn btn-outline-primary rounded-pill">
+                Ver perfil del cliente
+            </a>
+            <a href="{% url 'expedientes:lista_expedientes' %}" class="btn btn-dark rounded-pill">
+                Volver a expedientes
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <section class="card case-detail-card border-0 h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-4">Datos del caso</h5>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5 text-muted">Cliente</dt>
+                        <dd class="col-sm-7">
+                            <a href="{% url 'clientes:detail' expediente.cliente_id %}">
+                                {{ expediente.cliente.nombre }} {{ expediente.cliente.apellido }}
+                            </a>
+                        </dd>
+                        <dt class="col-sm-5 text-muted">Cédula / RUC</dt>
+                        <dd class="col-sm-7">{{ expediente.cliente.rut }}</dd>
+                        <dt class="col-sm-5 text-muted">Número de proceso</dt>
+                        <dd class="col-sm-7">{{ expediente.numero_proceso|default:"Por asignar" }}</dd>
+                        <dt class="col-sm-5 text-muted">Abogado que abrió</dt>
+                        <dd class="col-sm-7">
+                            {% if expediente.creado_por %}
+                                {{ expediente.creado_por.get_full_name|default:expediente.creado_por.username }}
+                            {% else %}
+                                No registrado
+                            {% endif %}
+                        </dd>
+                        <dt class="col-sm-5 text-muted">Fecha de apertura</dt>
+                        <dd class="col-sm-7">{{ expediente.fecha_inicio|date:"d/m/Y" }}</dd>
+                    </dl>
+                    {% if expediente.descripcion %}
+                    <hr>
+                    <h6 class="fw-bold">Resumen</h6>
+                    <p class="text-muted mb-0">{{ expediente.descripcion|linebreaksbr }}</p>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-7">
+            <section class="card case-detail-card border-0 mb-4">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">Documentos</h5>
+                    <div class="list-group list-group-flush">
+                        {% for documento in expediente.archivos_expediente.all %}
+                        <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-0"
+                           href="{% url 'media_protegido' ruta_archivo=documento.archivo.name %}"
+                           target="_blank" rel="noopener noreferrer">
+                            <span>{{ documento.nombre }}</span>
+                            <span class="text-muted small">{{ documento.fecha_subida|date:"d/m/Y" }}</span>
+                        </a>
+                        {% empty %}
+                        <p class="text-muted mb-0">Todavía no hay documentos adjuntos.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <section class="card case-detail-card border-0">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">Seguimiento</h5>
+                    {% for nota in expediente.notas_seguimiento.all %}
+                    <article class="border-start border-3 border-primary ps-3 mb-3">
+                        <p class="mb-1">{{ nota.contenido|linebreaksbr }}</p>
+                        <small class="text-muted">
+                            {{ nota.fecha_creacion|date:"d/m/Y H:i" }} ·
+                            {% if nota.autor %}{{ nota.autor.get_full_name|default:nota.autor.username }}{% else %}Usuario eliminado{% endif %}
+                        </small>
+                    </article>
+                    {% empty %}
+                    <p class="text-muted mb-0">No hay actuaciones registradas.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock page_content %}

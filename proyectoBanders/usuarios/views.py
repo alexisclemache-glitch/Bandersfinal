@@ -27,7 +27,7 @@ class LoginUsuarioView(LoginView):
 
     def get_success_url(self):
         # El middleware ProtegerMFAMiddleware interceptará esto si no está aprobado
-        return reverse_lazy('dashboard:dashboard')
+        return reverse_lazy('dashboard:index')
 
 
 class RegistroUsuarioView(SignupView):
@@ -72,9 +72,17 @@ def servir_archivo_protegido(request, ruta_archivo):
     if not es_admin and not esta_aprobado:
         return HttpResponseForbidden("Acceso denegado: Su perfil no cuenta con aprobación jerárquica activa.")
 
-    # 2. Seguridad de Ruta (evita Directory Traversal)
-    ruta_archivo = os.path.normpath(ruta_archivo).lstrip('/')
-    ruta_completa = os.path.join(settings.MEDIA_ROOT, ruta_archivo)
+    if not request.session.get('mfa_authenticated'):
+        return HttpResponseForbidden("Debe completar la verificación MFA.")
+
+    media_root = os.path.realpath(settings.MEDIA_ROOT)
+    ruta_completa = os.path.realpath(os.path.join(media_root, ruta_archivo))
+    try:
+        dentro_de_media = os.path.commonpath([media_root, ruta_completa]) == media_root
+    except ValueError:
+        dentro_de_media = False
+    if not dentro_de_media:
+        raise Http404("El documento solicitado no se encuentra en el servidor.")
 
     # 3. Verificación de existencia física en el VPS
     if not os.path.exists(ruta_completa) or os.path.isdir(ruta_completa):
@@ -93,7 +101,7 @@ def espera_aprobacion(request):
     if request.user.is_authenticated:
         # Si el usuario ya fue aprobado mientras tenía la sesión abierta, lo liberamos
         if request.user.is_superuser or getattr(request.user, 'esta_aprobado', False):
-            return redirect('dashboard:dashboard')
+            return redirect('dashboard:index')
 
     return render(request, 'usuarios/espera_aprobacion.html', {
         'contacto_admin': 'soporte@consorciobanders.com',
@@ -106,7 +114,7 @@ def mi_perfil_view(request):
     """Redirección dinámica al detalle del perfil del abogado."""
     if request.user.is_superuser:
         messages.info(request, "Los administradores gestionan perfiles desde el panel de control.")
-        return redirect('dashboard:dashboard')
+        return redirect('dashboard:index')
 
     try:
         # Buscamos el perfil en la app abogados vinculado al User actual
@@ -114,4 +122,4 @@ def mi_perfil_view(request):
         return redirect('abogados:perfil_detail', pk=perfil.pk)
     except Perfil.DoesNotExist:
         messages.warning(request, "Su ficha profesional está siendo generada por el sistema.")
-        return redirect('dashboard:dashboard')
+        return redirect('dashboard:index')

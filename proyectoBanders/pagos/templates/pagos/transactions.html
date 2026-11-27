@@ -7,25 +7,66 @@
         padding-bottom: 40px;
     }
 
-    /* TARJETA VISA ELITE */
-    .visa-card-elite {
-        background: #1a1b4b;
-        background-image:
-            linear-gradient(135deg, rgba(76, 73, 216, 0.4) 0%, transparent 100%),
-            repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 10px);
-        border-radius: 25px; color: white; padding: 25px; position: relative; overflow: hidden;
-        box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+    .banders-payment-card {
+        position: relative; isolation: isolate; overflow: hidden; min-height: 340px;
+        padding: 26px 28px; border: 1px solid rgba(214, 181, 111, .55);
+        border-radius: 28px; color: #fff;
+        background:
+            radial-gradient(ellipse at 88% 12%, rgba(52, 211, 183, .2), transparent 31%),
+            radial-gradient(circle at 4% 100%, rgba(198, 155, 76, .16), transparent 36%),
+            linear-gradient(135deg, #0c1928 0%, #123146 58%, #174353 100%);
+        box-shadow: 0 20px 46px rgba(13, 35, 51, .28);
     }
-
-    .visa-card-elite::after {
-        content: ""; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-        background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%);
-        transform: rotate(30deg); pointer-events: none;
+    .banders-payment-card::before {
+        content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+        opacity: .22;
+        background: repeating-linear-gradient(135deg, transparent 0 15px, rgba(255,255,255,.12) 16px, transparent 17px 30px);
     }
+    .banders-payment-card::after {
+        content: ""; position: absolute; z-index: -1; width: 260px; height: 260px;
+        right: -120px; bottom: -155px; border: 1px solid rgba(214,181,111,.35);
+        border-radius: 50%; box-shadow: 0 0 0 22px rgba(214,181,111,.035), 0 0 0 45px rgba(214,181,111,.025);
+        pointer-events: none;
+    }
+    .payment-card-top, .payment-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .payment-card-brand { display: flex; align-items: center; gap: .7rem; }
+    .payment-brand-mark {
+        width: 42px; height: 42px; display: grid; place-items: center;
+        border: 1px solid rgba(224,190,115,.7); border-radius: 14px;
+        color: #efd18b; font-size: 1.2rem; background: rgba(224,190,115,.09);
+    }
+    .payment-brand-name { color: #f7e7c2; font-size: .85rem; font-weight: 800; letter-spacing: .15em; }
+    .payment-brand-subtitle { display: block; color: rgba(255,255,255,.5); font-size: .55rem; letter-spacing: .12em; }
+    .payment-card-reference { color: rgba(255,255,255,.52); font-size: .62rem; letter-spacing: .1em; text-align: right; }
+    .payment-card-details { padding: .8rem 0 1.2rem; text-align: center; }
+    .payment-card-transaction {
+        margin: 0 0 .75rem; color: #fff; font-family: Consolas, monospace;
+        font-size: clamp(1.05rem, 2vw, 1.35rem); font-weight: 700; letter-spacing: .28em;
+        overflow-wrap: anywhere;
+    }
+    .payment-card-name { margin-bottom: .35rem; color: rgba(255,255,255,.62); font-size: .75rem; letter-spacing: .08em; }
+    .payment-card-id {
+        color: #f5e5bd; text-align: center; font-family: Consolas, monospace;
+        font-size: clamp(.85rem, 1.7vw, 1rem); font-weight: 700; letter-spacing: .12em;
+        overflow-wrap: anywhere;
+    }
+    .payment-card-footer { padding-top: 1rem; border-top: 1px solid rgba(255,255,255,.14); align-items: end; }
+    .payment-card-label { display: block; margin-bottom: .25rem; color: rgba(255,255,255,.5); font-size: .58rem; letter-spacing: .12em; text-transform: uppercase; }
+    .payment-card-amount { color: #fff; font-size: 1.05rem; font-weight: 700; }
+    .payment-card-balance { color: #f1bd68; font-size: 1.45rem; font-weight: 800; }
+    .payment-card-signature { color: rgba(255,255,255,.45); font-size: .58rem; letter-spacing: .1em; text-align: right; }
 
     .chip-gold {
-        width: 45px; height: 35px; background: linear-gradient(135deg, #f1c40f, #d4ac0d);
-        border-radius: 6px; box-shadow: inset 0 0 5px rgba(0,0,0,0.3);
+        position: relative; width: 46px; height: 32px; overflow: hidden;
+        border: 1px solid rgba(255,255,255,.3); border-radius: 7px;
+        background: linear-gradient(135deg, #f4dda1, #b99148);
+        box-shadow: inset 0 0 5px rgba(0,0,0,.24);
+    }
+    .chip-gold::before, .chip-gold::after {
+        content: ""; position: absolute; background: rgba(91,70,31,.45);
+    }
+    .chip-gold::before { width: 1px; height: 100%; left: 50%; top: 0; }
+    .chip-gold::after { width: 100%; height: 1px; left: 0; top: 50%; }
     }
 
     .btn-glass-recibo {
@@ -41,19 +82,69 @@
         transition: all 0.3s ease; font-weight: 600;
     }
     .btn-whatsapp-elite:hover { background-color: #128c7e; color: white; transform: scale(1.02); }
+    .payment-dialog { max-width: 1100px; }
+    .min-w-0 { min-width: 0; }
+    .payment-client-heading {
+        display: flex; align-items: center; gap: 1rem;
+        padding: .25rem .25rem 1.25rem; border-bottom: 1px solid #edf0f5;
+    }
+    .payment-client-avatar {
+        width: 64px; height: 64px; flex: 0 0 64px; object-fit: cover;
+        border: 3px solid #eef2ff; border-radius: 20px; background: #6366f1;
+    }
+    .payment-history-panel {
+        height: 100%; min-height: 340px; padding: 1.2rem;
+        border: 1px solid #edf0f5; border-radius: 22px; background: #fbfcfe;
+    }
+    .payment-entry {
+        max-width: 870px; margin: 1.5rem auto 0; padding: 1.35rem 1.5rem;
+        border: 1px solid #e9edf4; border-radius: 22px; background: #fbfcfe;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, .045);
+    }
+    .payment-panel-title { color: #172033; font-size: 1rem; font-weight: 800; }
+    .payment-panel-hint { color: #8290a5; font-size: .82rem; }
+    .payment-field { margin-bottom: 1rem; }
+    .payment-field .form-control, .payment-field .form-select {
+        min-height: 48px; border: 1px solid #e6eaf0 !important; border-radius: 12px;
+        background-color: #fff !important;
+    }
+    .payment-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .payment-actions .btn { flex: 1 1 160px; }
+    .payment-history-list { height: 284px; overflow-y: auto; overscroll-behavior: contain; }
+    .payment-history-list::-webkit-scrollbar { width: 6px; }
+    .payment-history-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    .payment-history-item { padding: .75rem .25rem; border-bottom: 1px solid #e9edf4; }
+    .payment-history-item:last-child { border-bottom: 0; }
+    .payment-history-empty { min-height: 220px; display: grid; place-items: center; color: #94a3b8; }
+    @media (max-width: 575.98px) {
+        .payment-client-heading { align-items: flex-start; }
+        .payment-history-panel { min-height: 0; padding: 1rem; }
+        .payment-entry { padding: 1.1rem; }
+        .banders-payment-card { min-height: 320px; padding: 22px 20px; border-radius: 23px; }
+        .payment-history-list { height: 220px; }
+        .payment-card-footer { flex-wrap: wrap; }
+        .payment-card-signature { flex-basis: 100%; text-align: left !important; }
+        .payment-card-transaction { letter-spacing: .16em; }
+    }
 
     /* Estilos de tabla mejorados */
     tr.fila-pago:hover { background-color: rgba(99, 102, 241, 0.05) !important; cursor: pointer; }
     .badge-total { background-color: #f8f9fa; color: #334155; border: 1px solid #e2e8f0; }
     .badge-saldo { background-color: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); }
 
-    #v-historial::-webkit-scrollbar { width: 4px; }
-    #v-historial::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
 </style>
 {% endblock %}
 
 {% block page_content %}
 <div class="container-fluid main-content-financial">
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
     <div class="row align-items-center mb-4">
         <div class="col-md-4">
             <h2 class="fw-bold m-0 text-dark">Banders Financial Elite</h2>
@@ -61,7 +152,7 @@
         <div class="col-md-5">
             <form method="GET" action="{% url 'pagos:lista_pagos' %}" class="input-group shadow-sm rounded-pill overflow-hidden bg-white">
                 <span class="input-group-text bg-white border-0"><i class="ri-search-line"></i></span>
-                <input type="text" name="q" value="{{ busqueda }}" class="form-control border-0" placeholder="Buscar por Nombre o TXN...">
+                <input type="text" name="q" value="{{ busqueda }}" class="form-control border-0" placeholder="Nombre, cédula, referencia o ID...">
                 <button class="btn btn-primary px-4" type="submit">Buscar</button>
             </form>
         </div>
@@ -90,18 +181,22 @@
                         <td class="ps-4 fw-bold text-primary">{{ p.transaccion_id }}</td>
                         <td>
                             <div class="fw-bold text-dark">{{ p.expediente.cliente.nombre }} {{ p.expediente.cliente.apellido }}</div>
+                            <small class="text-muted d-block">Cédula: {{ p.expediente.cliente.rut }}</small>
                             <small class="text-muted">{{ p.expediente.titulo }}</small>
                         </td>
                         <td class="text-center">
                             <span class="badge badge-total rounded-pill px-3">$ {{ p.total_deuda|floatformat:0 }}</span>
                         </td>
                         <td class="text-center">
-                            <span class="badge badge-saldo rounded-pill px-3">$ {{ p.saldo_pendiente|floatformat:0 }}</span>
+                            <span class="badge badge-saldo rounded-pill px-3">$ {{ p.saldo_actual|floatformat:0 }}</span>
                         </td>
                         <td class="text-end pe-4">
-                            <a href="{% url 'pagos:eliminar_transaccion' p.id %}" onclick="event.stopPropagation(); return confirm('¿Eliminar transacción completa?');" class="text-muted fs-5">
-                                <i class="ri-delete-bin-line"></i>
-                            </a>
+                            <form method="post" action="{% url 'pagos:eliminar_transaccion' p.id %}" class="d-inline" onclick="event.stopPropagation();" onsubmit="return confirm('La solicitud para eliminar la transacción completa se enviará al Back Office. ¿Continuar?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-link text-muted fs-5 p-0" aria-label="Solicitar eliminación de transacción">
+                                    <i class="ri-delete-bin-line"></i>
+                                </button>
+                            </form>
                         </td>
                     </tr>
                     {% empty %}
@@ -111,69 +206,130 @@
             </table>
         </div>
     </div>
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3" aria-label="Paginación de pagos">
+        <small class="text-muted">
+            Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+        </small>
+        <div class="d-flex gap-2">
+            {% if page_obj.has_previous %}
+            <a class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+               href="?{% if busqueda %}q={{ busqueda|urlencode }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Anterior</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+            <a class="btn btn-sm btn-outline-primary rounded-pill px-3"
+               href="?{% if busqueda %}q={{ busqueda|urlencode }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Siguiente</a>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
 </div>
 
 <div class="modal fade" id="modalPremium" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
-        <div class="modal-content border-0 shadow-lg" style="border-radius: 35px;">
-            <div class="modal-body p-4 pt-0 text-center">
-                <div id="v-avatar" style="width:75px; height:75px; background:#6366f1; border-radius:50%; margin:-38px auto 10px; border:5px solid white; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold; font-size:26px; box-shadow: 0 10px 20px rgba(0,0,0,0.1);"></div>
-                <h4 class="fw-bold mb-0 text-dark" id="v-nombre">---</h4>
-                <p class="text-muted small mb-3">Banders Financial Member</p>
-
-                <div class="visa-card-elite text-start mb-4">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div class="d-flex flex-column">
-                            <div class="chip-gold mb-1"></div>
-                            <small class="opacity-50" style="font-size: 9px; letter-spacing: 1px;">ID PAGO: #<span id="v-id-pago">0</span></small>
-                        </div>
-                        <div class="fs-4 fw-bold italic text-white">VISA</div>
-                    </div>
-
-                    <h4 class="my-4 text-center" id="v-txn-card" style="letter-spacing: 5px; font-family: monospace;">---- ----</h4>
-
-                    <div class="d-flex justify-content-between align-items-end">
-                        <div>
-                            <div class="mb-1">
-                                <small class="text-uppercase opacity-50" style="font-size: 8px; letter-spacing: 1px;">Monto Contrato</small>
-                                <h6 class="fw-bold mb-0 text-white-50" id="v-total-card">$ 0</h6>
-                            </div>
-                            <small class="text-uppercase opacity-75" style="font-size: 10px;">Saldo Pendiente</small>
-                            <h2 class="fw-bold mb-0" id="v-saldo" style="color: #ff9f43;">$ 0</h2>
-                        </div>
-                        <a id="v-pdf" href="#" target="_blank" class="btn btn-sm btn-glass-recibo rounded-pill px-3 fw-bold">
-                            <i class="ri-file-pdf-line"></i> RECIBO
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable payment-dialog">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 28px;">
+            <div class="modal-body p-3 p-md-4">
+                <div class="payment-client-heading">
+                    <img id="v-avatar" src="" alt="Foto del cliente" class="payment-client-avatar">
+                    <div class="flex-grow-1 min-w-0">
+                        <h4 class="fw-bold mb-1 text-dark text-truncate" id="v-nombre">---</h4>
+                        <p class="text-muted small mb-2">Cédula / RUC: <strong id="v-cedula">---</strong></p>
+                        <a id="v-profile" href="#" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                            <i class="ri-user-line me-1"></i> Ver perfil
                         </a>
                     </div>
+                    <button type="button" class="btn-close align-self-start" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
-                <div class="text-start mb-3">
-                    <h6 class="fw-bold small text-primary text-uppercase mb-2">Historial de Abonos</h6>
-                    <div id="v-historial" style="max-height: 150px; overflow-y: auto;" class="pe-2"></div>
-                </div>
+                <div class="row g-3 g-lg-4 mt-1 align-items-stretch">
+                    <div class="col-12 col-lg-7">
+                        <div class="banders-payment-card mb-3" id="payment-card">
+                            <div class="payment-card-top">
+                                <div class="payment-card-brand">
+                                    <span class="payment-brand-mark"><i class="ri-scales-3-line"></i></span>
+                                    <div>
+                                        <div class="payment-brand-name">BANDERS</div>
+                                        <span class="payment-brand-subtitle">FINANCIAL SERVICES</span>
+                                    </div>
+                                </div>
+                                <div class="payment-card-reference">REFERENCIA<br><strong class="text-white">#<span id="v-id-pago">0</span></strong></div>
+                            </div>
+                            <div class="payment-card-details">
+                                <div class="chip-gold mb-3" aria-hidden="true"></div>
+                                <h4 class="payment-card-transaction" id="v-txn-card">---- ----</h4>
+                                <div class="payment-card-name" id="v-card-name">---</div>
+                                <div class="payment-card-id">CÉDULA / RUC: <span id="v-card-cedula">---</span></div>
+                            </div>
+                            <div class="payment-card-footer">
+                                <div>
+                                    <span class="payment-card-label">Monto del contrato</span>
+                                    <span class="payment-card-amount" id="v-total-card">$ 0</span>
+                                </div>
+                                <div class="text-end">
+                                    <span class="payment-card-label">Saldo pendiente</span>
+                                    <span class="payment-card-balance d-block" id="v-saldo">$ 0</span>
+                                </div>
+                                <small class="payment-card-signature d-none d-sm-block">SERVICIOS JURÍDICOS<br>Y FINANCIEROS</small>
+                            </div>
+                        </div>
+                        <div class="payment-actions mb-4">
+                            <a id="v-pdf" href="#" target="_blank" class="btn btn-outline-danger rounded-pill fw-bold">
+                                <i class="ri-file-pdf-line me-1"></i> Descargar recibo
+                            </a>
+                            <button type="button" id="download-payment-card" class="btn btn-outline-primary rounded-pill fw-bold">
+                                <i class="ri-image-line me-1"></i> Descargar tarjeta PNG
+                            </button>
+                        </div>
 
-                <form id="v-form" method="POST" class="bg-light p-3 rounded-4 mb-3">
-                    {% csrf_token %}
-                    <div class="row g-2">
-                        <div class="col-12 mb-2">
-                            <select name="metodo_pago" class="form-select border-0 shadow-sm small">
-                                {% for val, label in metodos %}
-                                <option value="{{ val }}">{{ label }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-7">
-                            <input type="number" name="monto" class="form-control border-0 shadow-sm" placeholder="Monto $" required>
-                        </div>
-                        <div class="col-5">
-                            <button type="submit" class="btn btn-primary w-100 rounded-pill fw-bold">Abonar</button>
-                        </div>
                     </div>
-                </form>
 
-                <a id="v-ws" href="#" target="_blank" class="btn btn-whatsapp-elite w-100 rounded-pill py-2 shadow-sm">
-                    <i class="ri-whatsapp-line me-1"></i> Notificar WhatsApp
-                </a>
+                    <div class="col-12 col-lg-5">
+                        <section class="payment-history-panel">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                <div>
+                                    <h5 class="payment-panel-title mb-1">Abonos registrados</h5>
+                                    <p class="payment-panel-hint mb-0">Movimientos de este expediente</p>
+                                </div>
+                                <span class="payment-brand-mark flex-shrink-0"><i class="ri-history-line"></i></span>
+                            </div>
+                            <div id="v-historial" class="payment-history-list pe-2" aria-live="polite"></div>
+                        </section>
+                    </div>
+                </div>
+
+                <section class="payment-entry">
+                    <div class="text-center mb-3">
+                        <h5 class="payment-panel-title mb-1">Registrar un abono</h5>
+                        <p class="payment-panel-hint mb-0">Selecciona el método y registra el monto recibido.</p>
+                    </div>
+                    <form id="v-form" method="POST">
+                        {% csrf_token %}
+                        <div class="row g-3 align-items-end justify-content-center">
+                            <div class="col-12 col-md-5 payment-field mb-0">
+                                <label class="form-label small fw-bold text-muted" for="v-metodo">Método de pago</label>
+                                <select id="v-metodo" name="metodo_pago" class="form-select">
+                                    {% for val, label in metodos %}
+                                    <option value="{{ val }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4 payment-field mb-0">
+                                <label class="form-label small fw-bold text-muted" for="v-monto">Monto del abono</label>
+                                <input id="v-monto" type="number" name="monto" class="form-control" placeholder="Ej. 50.00" min="0.01" step="0.01" required>
+                            </div>
+                            <div class="col-12 col-md-3">
+                                <button type="submit" class="btn btn-primary w-100 rounded-pill py-2 fw-bold">
+                                    <i class="ri-add-circle-line me-1"></i> Registrar
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                    <div class="text-center mt-3">
+                        <a id="v-ws" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp-elite rounded-pill px-4 py-2 shadow-sm">
+                            <i class="ri-whatsapp-line me-1"></i> Notificar por WhatsApp
+                        </a>
+                    </div>
+                </section>
             </div>
         </div>
     </div>
@@ -221,13 +377,15 @@ function abrirVisaElite(id) {
         // Asignación de datos al modal
         document.getElementById('v-id-pago').innerText = data.id;
         document.getElementById('v-nombre').innerText = data.nombre;
-        document.getElementById('v-avatar').innerText = data.nombre.charAt(0);
+        document.getElementById('v-avatar').src = data.foto_url;
+        document.getElementById('v-avatar').alt = `Foto de ${data.nombre}`;
+        document.getElementById('v-cedula').innerText = data.rut || 'No registrada';
+        document.getElementById('v-card-cedula').innerText = data.rut || 'No registrada';
+        document.getElementById('v-card-name').innerText = data.nombre;
+        document.getElementById('v-profile').href = data.perfil_url;
 
-        // MOSTRAR TOTAL Y SALDO EN LA TARJETA
-        document.getElementById('v-saldo').innerText = '$ ' + data.saldo.toLocaleString();
-        if(data.total_contrato) {
-            document.getElementById('v-total-card').innerText = '$ ' + data.total_contrato.toLocaleString();
-        }
+        document.getElementById('v-saldo').innerText = '$ ' + Number(data.saldo || 0).toLocaleString();
+        document.getElementById('v-total-card').innerText = '$ ' + Number(data.total_contrato || 0).toLocaleString();
 
         document.getElementById('v-txn-card').innerText = data.txn.replace('TXN-', '').split('').join(' ');
 
@@ -235,19 +393,60 @@ function abrirVisaElite(id) {
         document.getElementById('v-ws').href = data.ws_link;
         document.getElementById('v-form').action = `/pagos/abono/${id}/`;
 
-        let h = '';
-        if (data.abonos && data.abonos.length > 0) {
-            data.abonos.forEach(a => {
-                h += `<div class="small border-bottom py-2 d-flex justify-content-between align-items-center">
-                        <div>
-                            <b>$${a.monto}</b> <small class="text-muted ms-1">${a.fecha}</small>
-                            <div class="text-primary" style="font-size:9px">${a.usuario}</div>
-                        </div>
-                        <a href="/pagos/eliminar-abono/${a.id}/" class="text-danger" onclick="return confirm('¿Eliminar?')"><i class="ri-delete-bin-7-line"></i></a>
-                      </div>`;
+        const history = document.getElementById('v-historial');
+        while (history.firstChild) history.removeChild(history.firstChild);
+        if (data.abonos && data.abonos.length) {
+            data.abonos.forEach(function (abono) {
+                const item = document.createElement('div');
+                item.className = 'payment-history-item d-flex justify-content-between align-items-start gap-2';
+
+                const details = document.createElement('div');
+                details.className = 'min-w-0';
+                const amount = document.createElement('strong');
+                amount.className = 'd-block text-dark';
+                amount.textContent = `$${abono.monto}`;
+                const date = document.createElement('small');
+                date.className = 'text-muted';
+                date.textContent = abono.fecha;
+                const author = document.createElement('small');
+                author.className = 'd-block text-primary text-truncate';
+                author.textContent = abono.usuario;
+                details.append(amount, date, author);
+
+                const removeForm = document.createElement('form');
+                removeForm.method = 'post';
+                removeForm.action = `/pagos/eliminar-abono/${encodeURIComponent(String(abono.id))}/`;
+                removeForm.className = 'flex-shrink-0';
+                const csrfSource = document.querySelector('input[name="csrfmiddlewaretoken"]');
+                if (csrfSource) {
+                    const csrf = document.createElement('input');
+                    csrf.type = 'hidden';
+                    csrf.name = 'csrfmiddlewaretoken';
+                    csrf.value = csrfSource.value;
+                    removeForm.appendChild(csrf);
+                }
+                const remove = document.createElement('button');
+                remove.type = 'submit';
+                remove.className = 'btn btn-link text-danger p-0 border-0';
+                remove.setAttribute('aria-label', 'Eliminar abono');
+                remove.innerHTML = '<i class="ri-delete-bin-7-line"></i>';
+                remove.addEventListener('click', function (event) {
+                    event.stopPropagation();
+                    if (!window.confirm('La solicitud de eliminación será revisada por el superusuario en el Back Office. ¿Continuar?')) {
+                        event.preventDefault();
+                    }
+                });
+
+                removeForm.appendChild(remove);
+                item.append(details, removeForm);
+                history.appendChild(item);
             });
-        } else { h = '<p class="text-muted small text-center py-3">Sin abonos.</p>'; }
-        document.getElementById('v-historial').innerHTML = h;
+        } else {
+            const empty = document.createElement('div');
+            empty.className = 'payment-history-empty small text-center';
+            empty.textContent = 'Todavía no hay abonos registrados.';
+            history.appendChild(empty);
+        }
 
         const modalEl = document.getElementById('modalPremium');
         const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
@@ -258,5 +457,154 @@ function abrirVisaElite(id) {
         alert("Error al cargar datos.");
     });
 }
+
+document.getElementById('download-payment-card').addEventListener('click', function () {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1240;
+    canvas.height = 740;
+    const context = canvas.getContext('2d');
+    if (!context) {
+        alert('No fue posible generar la imagen en este navegador.');
+        return;
+    }
+
+    const paymentId = document.getElementById('v-id-pago').innerText;
+    const transaction = document.getElementById('v-txn-card').innerText;
+    const clientName = document.getElementById('v-card-name').innerText;
+    const clientId = document.getElementById('v-card-cedula').innerText;
+    const total = document.getElementById('v-total-card').innerText;
+    const balance = document.getElementById('v-saldo').innerText;
+
+    const card = { x: 18, y: 18, width: 1204, height: 704, radius: 54 };
+    function roundedPath(x, y, width, height, radius) {
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.lineTo(x + width - radius, y);
+        context.arcTo(x + width, y, x + width, y + radius, radius);
+        context.lineTo(x + width, y + height - radius);
+        context.arcTo(x + width, y + height, x + width - radius, y + height, radius);
+        context.lineTo(x + radius, y + height);
+        context.arcTo(x, y + height, x, y + height - radius, radius);
+        context.lineTo(x, y + radius);
+        context.arcTo(x, y, x + radius, y, radius);
+        context.closePath();
+    }
+
+    context.save();
+    roundedPath(card.x, card.y, card.width, card.height, card.radius);
+    context.clip();
+    const background = context.createLinearGradient(card.x, card.y, card.x + card.width, card.y + card.height);
+    background.addColorStop(0, '#0c1928');
+    background.addColorStop(.58, '#123146');
+    background.addColorStop(1, '#174353');
+    context.fillStyle = background;
+    context.fillRect(card.x, card.y, card.width, card.height);
+
+    const glow = context.createRadialGradient(1030, 100, 10, 1030, 100, 420);
+    glow.addColorStop(0, 'rgba(52,211,183,.22)');
+    glow.addColorStop(1, 'rgba(52,211,183,0)');
+    context.fillStyle = glow;
+    context.fillRect(card.x, card.y, card.width, card.height);
+
+    context.strokeStyle = 'rgba(255,255,255,.055)';
+    context.lineWidth = 2;
+    for (let x = -card.height; x < canvas.width; x += 42) {
+        context.beginPath();
+        context.moveTo(x, card.y);
+        context.lineTo(x + card.height, card.y + card.height);
+        context.stroke();
+    }
+
+    context.strokeStyle = 'rgba(224,190,115,.7)';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(100, 112, 31, 0, Math.PI * 2);
+    context.stroke();
+    context.fillStyle = '#efd18b';
+    context.textAlign = 'center';
+    context.font = '700 32px Georgia';
+    context.fillText('B', 100, 123);
+
+    context.fillStyle = '#f7e7c2';
+    context.textAlign = 'left';
+    context.font = '700 32px Arial';
+    context.fillText('BANDERS', 150, 103);
+    context.font = '15px Arial';
+    context.fillStyle = 'rgba(255,255,255,.55)';
+    context.fillText('FINANCIAL SERVICES', 150, 130);
+    context.textAlign = 'right';
+    context.font = '15px Arial';
+    context.fillText(`REFERENCIA  #${paymentId}`, 1150, 105);
+
+    const chip = context.createLinearGradient(75, 182, 170, 250);
+    chip.addColorStop(0, '#f4dda1');
+    chip.addColorStop(1, '#b99148');
+    context.fillStyle = chip;
+    roundedPath(75, 175, 96, 68, 13);
+    context.fill();
+    context.strokeStyle = 'rgba(83,65,30,.55)';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(123, 177);
+    context.lineTo(123, 241);
+    context.moveTo(77, 209);
+    context.lineTo(169, 209);
+    context.stroke();
+
+    context.textAlign = 'center';
+    context.fillStyle = '#ffffff';
+    context.font = '700 34px Consolas, monospace';
+    context.fillText(transaction, canvas.width / 2, 330, card.width - 130);
+    context.font = '20px Arial';
+    context.fillStyle = 'rgba(255,255,255,.66)';
+    context.fillText(clientName, canvas.width / 2, 382, card.width - 130);
+    context.font = '700 25px Arial';
+    context.fillStyle = '#f5e5bd';
+    context.fillText(`CÉDULA / RUC: ${clientId}`, canvas.width / 2, 425, card.width - 130);
+
+    context.strokeStyle = 'rgba(255,255,255,.17)';
+    context.beginPath();
+    context.moveTo(72, 510);
+    context.lineTo(1168, 510);
+    context.stroke();
+    context.textAlign = 'left';
+    context.font = '16px Arial';
+    context.fillStyle = 'rgba(255,255,255,.55)';
+    context.fillText('MONTO DEL CONTRATO', 76, 564);
+    context.font = '700 28px Arial';
+    context.fillStyle = '#ffffff';
+    context.fillText(total, 76, 610);
+    context.font = '16px Arial';
+    context.fillStyle = 'rgba(255,255,255,.55)';
+    context.fillText('SALDO PENDIENTE', 650, 564);
+    context.font = '700 36px Arial';
+    context.fillStyle = '#f1bd68';
+    context.fillText(balance, 650, 614);
+    context.font = '13px Arial';
+    context.fillStyle = 'rgba(255,255,255,.48)';
+    context.textAlign = 'right';
+    context.fillText('SERVICIOS JURÍDICOS Y FINANCIEROS', 1150, 670);
+    context.restore();
+
+    roundedPath(card.x, card.y, card.width, card.height, card.radius);
+    context.strokeStyle = 'rgba(224,190,115,.72)';
+    context.lineWidth = 3;
+    context.stroke();
+
+    canvas.toBlob(function (blob) {
+        if (!blob) {
+            alert('No fue posible generar la imagen de la tarjeta.');
+            return;
+        }
+        const downloadUrl = URL.createObjectURL(blob);
+        const downloadLink = document.createElement('a');
+        downloadLink.href = downloadUrl;
+        downloadLink.download = `banders-pago-${paymentId}.png`;
+        downloadLink.click();
+        window.setTimeout(function () {
+            URL.revokeObjectURL(downloadUrl);
+        }, 1000);
+    }, 'image/png');
+});
 </script>
 {% endblock %}

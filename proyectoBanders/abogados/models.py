@@ -1,6 +1,7 @@
 import os
 from django.db import models
 from django.conf import settings
+from django.urls import reverse
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
@@ -17,7 +18,13 @@ class Perfil(models.Model):
     )
     # Información profesional
     especialidad = models.CharField(max_length=100, default="Abogado Jurídico")
+    numero_registro_abogado = models.CharField(
+        max_length=100,
+        blank=True,
+        verbose_name="Número de registro profesional",
+    )
     telefono = models.CharField(max_length=20, null=True, blank=True)
+    ciudad = models.CharField(max_length=100, blank=True)
     bio = models.TextField(null=True, blank=True)
 
     # Multimedia con rutas organizadas
@@ -40,9 +47,24 @@ class Perfil(models.Model):
     @property
     def get_foto_url(self):
         """Retorna la foto del perfil o el dummy por defecto."""
-        if self.foto and hasattr(self.foto, 'url'):
-            return self.foto.url
-        return f"{settings.STATIC_URL}images/users/user-dummy.jpg"
+        if self.foto_disponible:
+            return reverse(
+                'media_protegido',
+                kwargs={'ruta_archivo': self.foto.name},
+            )
+        return f"{settings.STATIC_URL}images/users/user-dummy.jpg.jpg"
+
+    @property
+    def foto_disponible(self):
+        return bool(self.foto and self.foto.storage.exists(self.foto.name))
+
+    @property
+    def portada_disponible(self):
+        return bool(self.portada and self.portada.storage.exists(self.portada.name))
+
+    @property
+    def hoja_vida_disponible(self):
+        return bool(self.hoja_vida and self.hoja_vida.storage.exists(self.hoja_vida.name))
 
     @property
     def tiene_mfa(self):

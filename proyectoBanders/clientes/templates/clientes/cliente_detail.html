@@ -9,6 +9,14 @@
 
 {# AJUSTE DE ESPACIADO: pt-5 y mt-5 para evitar que el buscador tape los botones #}
 <div class="container-fluid pt-5 mt-4" style="font-family: 'Plus Jakarta Sans', sans-serif;">
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
 
     {# --- HEADER DE PERFIL (BAJADO PARA VISIBILIDAD) --- #}
     <div class="row align-items-center mb-4 mt-4 pb-2 border-bottom border-light">
@@ -38,8 +46,8 @@
         <div class="col-xl-4 col-lg-5">
             <div class="card border-0 shadow-soft rounded-4 overflow-hidden mb-4">
                 <div class="p-4 text-center" style="background: linear-gradient(135deg, #4f46e5, #7c3aed);">
-                    {% if cliente.foto %}
-                        <img src="{% url 'media_protegido' cliente.foto.name %}" class="rounded-circle border border-4 border-white shadow-lg mb-3" style="width: 120px; height: 120px; object-fit: cover;">
+                    {% if cliente.foto_disponible %}
+                        <img src="{{ cliente.get_foto_url }}" class="rounded-circle border border-4 border-white shadow-lg mb-3" style="width: 120px; height: 120px; object-fit: cover;" alt="Foto de {{ cliente.nombre }} {{ cliente.apellido }}">
                     {% else %}
                         <div class="avatar-xl bg-white-subtle rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3 border border-2 border-white-50" style="width: 120px; height: 120px; background: rgba(255,255,255,0.2);">
                             <span class="display-5 fw-bold text-white">{{ cliente.nombre|slice:":1"|upper }}</span>
@@ -88,9 +96,9 @@
                     <button class="btn btn-dark btn-xs rounded-pill px-3 py-1 shadow-sm fw-bold" style="font-size: 9px;" data-bs-toggle="modal" data-bs-target="#modalDocumentoGeneral">SUBIR ARCHIVO</button>
                 </div>
                 <div class="card-body pt-0">
-                    <div class="list-group list-group-flush">
+                    <div id="client-vault-documents" class="list-group list-group-flush">
                         {% for doc in cliente.documentos.all %}
-                        <div class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center py-2 border-bottom-dashed">
+                        <div id="client-document-{{ doc.pk }}" class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center py-2 border-bottom-dashed">
                             <div class="d-flex align-items-center overflow-hidden">
                                 <iconify-icon icon="solar:file-text-bold-duotone" class="text-primary fs-4 me-2"></iconify-icon>
                                 <div class="text-truncate">
@@ -102,17 +110,24 @@
                                 <a href="{% url 'media_protegido' doc.archivo.name %}" target="_blank" class="btn btn-xs btn-light p-1 rounded-circle border shadow-xs">
                                     <iconify-icon icon="solar:eye-bold" class="text-muted"></iconify-icon>
                                 </a>
-                                <a href="{% url 'clientes:delete_document' doc.pk %}" class="btn btn-xs btn-soft-danger p-1 rounded-circle shadow-xs" onclick="return confirm('¿Borrar de la bóveda?')">
+                                <button type="button"
+                                        class="btn btn-xs btn-soft-danger p-1 rounded-circle shadow-xs"
+                                        data-async-document-delete
+                                        data-delete-url="{% url 'clientes:delete_document' doc.pk %}"
+                                        data-remove-target="client-document-{{ doc.pk }}"
+                                        data-feedback-target="client-vault-feedback"
+                                        data-confirm-message="¿Borrar de la bóveda?">
                                     <iconify-icon icon="solar:trash-bin-trash-bold"></iconify-icon>
-                                </a>
+                                </button>
                             </div>
                         </div>
                         {% empty %}
                         <div class="text-center py-4 bg-light rounded-3 border border-dashed mt-2">
-                            <p class="text-muted small mb-0 fw-500">Bóveda vacía.</p>
+                            <p id="client-vault-empty" class="text-muted small mb-0 fw-500">Bóveda vacía.</p>
                         </div>
                         {% endfor %}
                     </div>
+                    <div id="client-vault-feedback" class="mt-2 small" role="status" aria-live="polite" hidden></div>
                 </div>
             </div>
         </div>
@@ -124,7 +139,7 @@
                 Expedientes Judiciales Activos
             </h5>
 
-            {% for exp in cliente.expedientes_juridicos.all %}
+            {% for exp in expedientes %}
             <div class="card border-0 shadow-soft rounded-4 mb-4 overflow-hidden border-start border-4 border-primary">
                 <div class="card-body p-0">
                     <div class="d-flex align-items-center justify-content-between p-3 bg-light-subtle border-bottom">
@@ -134,12 +149,22 @@
                             </div>
                             <div>
                                 <h6 class="mb-0 fw-800 text-dark text-uppercase">{{ exp.titulo }}</h6>
-                                <span class="badge rounded-pill bg-soft-success text-success fw-800" style="font-size: 9px;">{{ exp.estado|upper }} | {{ exp.tipo_expediente|upper }}</span>
+                                <span class="badge rounded-pill bg-soft-success text-success fw-800" style="font-size: 9px;">{{ exp.get_estado_display|upper }} | {{ exp.get_tipo_expediente_display|upper }}</span>
+                                <small class="d-block text-muted mt-1">
+                                    Cédula: {{ cliente.rut }} · Proceso: {{ exp.numero_proceso|default:"Por asignar" }}
+                                </small>
+                                <small class="d-block text-muted">
+                                    Abogado que abrió:
+                                    {% if exp.creado_por %}{{ exp.creado_por.get_full_name|default:exp.creado_por.username }}{% else %}No registrado{% endif %}
+                                </small>
                             </div>
                         </div>
-                        <button class="btn btn-dark btn-sm rounded-pill px-3 fw-bold shadow-sm" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#modalDocExp{{ exp.id }}">
-                            <iconify-icon icon="solar:upload-minimalistic-bold" class="me-1"></iconify-icon> Adjuntar Escrito
-                        </button>
+                        <div class="d-flex flex-wrap gap-2 justify-content-end">
+                            <a href="{% url 'expedientes:detail' exp.pk %}" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold">Ver expediente</a>
+                            <button class="btn btn-dark btn-sm rounded-pill px-3 fw-bold shadow-sm" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#modalDocExp{{ exp.id }}">
+                                <iconify-icon icon="solar:upload-minimalistic-bold" class="me-1"></iconify-icon> Adjuntar Escrito
+                            </button>
+                        </div>
                     </div>
 
                     <div class="p-4">
@@ -165,7 +190,9 @@
                                         <div class="ms-3 w-100">
                                             <div class="d-flex justify-content-between align-items-center mb-1">
                                                 <span class="badge bg-white text-muted border fw-800" style="font-size: 9px;">{{ nota.fecha_creacion|date:"d M, Y" }}</span>
-                                                <small class="text-primary fw-800" style="font-size: 10px;">{{ nota.autor.username|upper }}</small>
+                                                <small class="text-primary fw-800" style="font-size: 10px;">
+                                                    {% if nota.autor %}{{ nota.autor.username|upper }}{% else %}USUARIO ELIMINADO{% endif %}
+                                                </small>
                                             </div>
                                             <p class="mb-0 small text-dark fw-500" style="line-height: 1.5;">{{ nota.contenido }}</p>
                                         </div>
@@ -176,9 +203,9 @@
 
                             <div class="col-md-5">
                                 <p class="text-muted small fw-800 mb-3 text-uppercase" style="letter-spacing: 0.5px;">Escritos Procesales</p>
-                                <div class="list-group list-group-flush">
+                                <div id="client-exp-documents-{{ exp.id }}" class="list-group list-group-flush">
                                     {% for doc in exp.archivos_expediente.all %}
-                                    <div class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center py-2 border-bottom-dashed">
+                                    <div id="client-exp-document-{{ doc.pk }}" class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center py-2 border-bottom-dashed">
                                         <div class="d-flex align-items-center">
                                             <iconify-icon icon="solar:file-text-bold-duotone" class="text-primary fs-5 me-2"></iconify-icon>
                                             <span class="small fw-600 text-truncate" style="max-width: 130px;" title="{{ doc.nombre }}">{{ doc.nombre }}</span>
@@ -187,17 +214,24 @@
                                             <a href="{% url 'media_protegido' doc.archivo.name %}" class="btn btn-xs btn-soft-primary p-1 rounded-circle border shadow-xs" target="_blank">
                                                 <iconify-icon icon="solar:download-bold"></iconify-icon>
                                             </a>
-                                            <a href="{% url 'clientes:delete_escrito' doc.pk %}" class="btn btn-xs btn-soft-danger p-1 rounded-circle shadow-xs" onclick="return confirm('¿Eliminar escrito?')">
+                                            <button type="button"
+                                                    class="btn btn-xs btn-soft-danger p-1 rounded-circle shadow-xs"
+                                                    data-async-document-delete
+                                                    data-delete-url="{% url 'clientes:delete_escrito' doc.pk %}"
+                                                    data-remove-target="client-exp-document-{{ doc.pk }}"
+                                                    data-feedback-target="client-vault-feedback"
+                                                    data-confirm-message="¿Eliminar escrito?">
                                                 <iconify-icon icon="solar:trash-bin-trash-bold"></iconify-icon>
-                                            </a>
+                                            </button>
                                         </div>
                                     </div>
                                     {% empty %}
-                                    <div class="text-center py-4 bg-light rounded-4">
+                                    <div id="client-exp-documents-empty-{{ exp.id }}" class="text-center py-4 bg-light rounded-4">
                                         <p class="text-muted small mb-0 fw-500">Sin escritos adjuntos.</p>
                                     </div>
                                     {% endfor %}
                                 </div>
+                                <div id="client-exp-upload-feedback-{{ exp.id }}" class="mt-2 small" role="status" aria-live="polite" hidden></div>
                             </div>
                         </div>
                     </div>
@@ -208,7 +242,12 @@
             <div class="modal fade" id="modalDocExp{{ exp.id }}" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content rounded-4 border-0 shadow-lg">
-                        <form action="{% url 'clientes:upload_expediente_document' exp.id %}" method="POST" enctype="multipart/form-data">
+                        <form action="{% url 'clientes:upload_expediente_document' exp.id %}"
+                              method="POST"
+                              enctype="multipart/form-data"
+                              data-async-document-upload
+                              data-list-target="client-exp-documents-{{ exp.id }}"
+                              data-feedback-target="client-exp-upload-feedback-{{ exp.id }}">
                             {% csrf_token %}
                             <div class="modal-header border-0 pb-0">
                                 <h6 class="fw-800 mb-0">Adjuntar Documento Judicial</h6>
@@ -247,7 +286,12 @@
 <div class="modal fade" id="modalDocumentoGeneral" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-4 border-0 shadow-lg">
-            <form action="{% url 'clientes:upload_document' cliente.pk %}" method="POST" enctype="multipart/form-data">
+            <form action="{% url 'clientes:upload_document' cliente.pk %}"
+                  method="POST"
+                  enctype="multipart/form-data"
+                  data-async-document-upload
+                  data-list-target="client-vault-documents"
+                  data-feedback-target="client-vault-feedback">
                 {% csrf_token %}
                 <div class="modal-header border-0 pb-0">
                     <h6 class="fw-800 mb-0">Cargar a Bóveda Privada</h6>
@@ -310,3 +354,89 @@
     }
 </style>
 {% endblock %}
+
+{% block extra_javascript %}
+<script src="{% static 'js/async-document-upload.js' %}" defer></script>
+<script>
+    document.addEventListener('banders:document-uploaded', function(event) {
+        const detail = event.detail;
+        const doc = detail.document;
+
+        if (detail.listId === 'client-vault-documents') {
+            const list = document.getElementById(detail.listId);
+            const empty = document.getElementById('client-vault-empty');
+            if (empty) empty.closest('.text-center').remove();
+
+            const row = document.createElement('div');
+            row.id = `client-document-${doc.id}`;
+            row.className = 'list-group-item px-0 border-0 d-flex justify-content-between align-items-center py-2 border-bottom-dashed';
+            const text = document.createElement('div');
+            text.className = 'd-flex align-items-center overflow-hidden';
+            const title = document.createElement('span');
+            title.className = 'small text-dark fw-800 text-truncate';
+            title.textContent = doc.name;
+            const category = document.createElement('span');
+            category.className = 'badge bg-light text-muted fw-bold ms-2';
+            category.textContent = doc.category;
+            text.append(title, category);
+
+            const actions = document.createElement('div');
+            actions.className = 'd-flex gap-1 ms-2';
+            actions.append(
+                createDocumentAction(doc.download_url, 'solar:eye-bold', 'Abrir documento'),
+                createDocumentAction(doc.delete_url, 'solar:trash-bin-trash-bold', 'Eliminar documento', row.id)
+            );
+            row.append(text, actions);
+            list.prepend(row);
+            return;
+        }
+
+        if (!detail.listId || !detail.listId.startsWith('client-exp-documents-')) return;
+        const list = document.getElementById(detail.listId);
+        const empty = document.getElementById(`${detail.listId.replace('client-exp-documents-', 'client-exp-documents-empty-')}`);
+        if (empty) empty.remove();
+
+        const row = document.createElement('div');
+        row.id = `client-exp-document-${doc.id}`;
+        row.className = 'list-group-item px-0 border-0 d-flex justify-content-between align-items-center py-2 border-bottom-dashed';
+        const title = document.createElement('span');
+        title.className = 'small fw-600 text-truncate';
+        title.textContent = doc.name;
+        const actions = document.createElement('div');
+        actions.className = 'd-flex gap-1';
+        actions.append(
+            createDocumentAction(doc.download_url, 'solar:download-bold', 'Descargar documento'),
+            createDocumentAction(doc.delete_url, 'solar:trash-bin-trash-bold', 'Eliminar documento', row.id)
+        );
+        row.append(title, actions);
+        list.prepend(row);
+    });
+
+    function createDocumentAction(url, iconName, label, removeTarget) {
+        const isDelete = label === 'Eliminar documento';
+        const link = document.createElement(isDelete ? 'button' : 'a');
+        if (isDelete) {
+            link.type = 'button';
+            link.dataset.asyncDocumentDelete = '';
+            link.dataset.deleteUrl = url;
+            link.dataset.removeTarget = removeTarget;
+            link.dataset.feedbackTarget = 'client-vault-feedback';
+            link.dataset.confirmMessage = '¿Eliminar este documento?';
+        } else {
+            link.href = url;
+        }
+        link.className = 'btn btn-xs btn-light p-1 rounded-circle border shadow-xs';
+        link.setAttribute('aria-label', label);
+        if (!isDelete) {
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+        } else {
+            link.classList.add('text-danger');
+        }
+        const icon = document.createElement('iconify-icon');
+        icon.setAttribute('icon', iconName);
+        link.appendChild(icon);
+        return link;
+    }
+</script>
+{% endblock extra_javascript %}

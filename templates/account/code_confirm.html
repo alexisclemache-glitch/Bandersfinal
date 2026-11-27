@@ -1,26 +1,14 @@
-{% extends "base.html" %}
-{% load crispy_forms_tags %}
-
-{% block title %}Confirmar Código{% endblock %}
-
-{% block content %}
-<div class="row justify-content-center align-items-center" style="min-height: 80vh;">
-    <div class="col-md-4">
-        <div class="card shadow-lg border-0 rounded-4">
-            <div class="card-body p-5 text-center">
-                <i class="ri-mail-send-line text-info display-3 mb-3"></i>
-                <h3 class="fw-bold">Código enviado</h3>
-                <p class="text-muted">Revisa tu correo e ingresa el código de confirmación.</p>
-
-                <form method="post" class="text-start mt-4">
-                    {% csrf_token %}
-                    {{ form|crispy }}
-                    <div class="d-grid mt-3">
-                        <button type="submit" class="btn btn-primary btn-lg rounded-pill">Confirmar</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+{% extends "account/base_auth.html" %}
+{% load i18n crispy_forms_tags %}
+{% block title %}{% trans "Confirmar código | Banders" %}{% endblock %}
+{% block auth_content %}
+<header class="text-center mb-4">
+    <h1 class="h3">Confirmar código</h1>
+    <p class="text-muted mb-0">Ingresa el código de verificación para continuar.</p>
+</header>
+<form method="post">
+    {% csrf_token %}
+    {{ form|crispy }}
+    <button class="btn btn-primary w-100 mt-3" type="submit">Verificar código</button>
+</form>
 {% endblock %}

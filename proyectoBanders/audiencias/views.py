@@ -4,13 +4,14 @@ from django.http import JsonResponse
 from django.views.generic import TemplateView, View
 from django.views.decorators.http import require_POST
 from django.utils.decorators import method_decorator
+from django.contrib.auth.mixins import LoginRequiredMixin
 
 # Importamos el modelo de Expediente para el cambio de estado
 from .models import Audiencia, Expediente
 from .forms import AudienciaForm
 
 
-class CalendarioAudienciasView(TemplateView):
+class CalendarioAudienciasView(LoginRequiredMixin, TemplateView):
     template_name = 'audiencias/pages-calendar.html'
 
     def get_context_data(self, **kwargs):
@@ -46,13 +47,13 @@ class CalendarioAudienciasView(TemplateView):
 
 # --- NUEVA VISTA PARA CAMBIO DE ESTADO RÁPIDO ---
 @method_decorator(require_POST, name='dispatch')
-class ExpedienteToggleStatusView(View):
+class ExpedienteToggleStatusView(LoginRequiredMixin, View):
     """Permite cambiar entre ABIERTO y CERRADO con un clic vía AJAX."""
 
     def post(self, request, pk):
         expediente = get_object_or_404(Expediente, pk=pk)
 
-        if expediente.estado == 'ABIERTO':
+        if (expediente.estado or '').upper() == 'ABIERTO':
             expediente.estado = 'CERRADO'
             nuevo_color = 'bg-danger'  # O el color de tu diseño para cerrado
         else:
@@ -68,7 +69,8 @@ class ExpedienteToggleStatusView(View):
         })
 
 
-class AudienciaActionView(View):
+@method_decorator(require_POST, name='dispatch')
+class AudienciaActionView(LoginRequiredMixin, View):
     def post(self, request, id=None):
         instancia = get_object_or_404(Audiencia, id=id) if id else None
         form = AudienciaForm(request.POST, instance=instancia)
@@ -78,7 +80,8 @@ class AudienciaActionView(View):
         return JsonResponse({'status': 'error', 'errors': form.errors}, status=400)
 
 
-class AudienciaEliminarView(View):
+@method_decorator(require_POST, name='dispatch')
+class AudienciaEliminarView(LoginRequiredMixin, View):
     def post(self, request, id):
         get_object_or_404(Audiencia, id=id).delete()
         return JsonResponse({'status': 'ok'})

@@ -3,26 +3,87 @@ from django.http import JsonResponse
 from django.contrib import messages
 from .models import Pago, Abono, CONCEPTO_CHOICES, METODOS_PAGO_CHOICES
 from proyectoBanders.expedientes.models import Expediente
-from django.db.models import Q
+from django.core.paginator import Paginator
+from django.db.models import Case, DecimalField, F, Q, Sum, Value, When
+from django.db.models.functions import Coalesce
 from decimal import Decimal
 from django.core.exceptions import ValidationError
+from django.contrib.auth.decorators import login_required
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+from proyectoBanders.backoffice.services import queue_deletion_request
 import uuid, urllib.parse
 
 # --- LISTADO DE PAGOS ---
+@login_required
 def lista_pagos(request):
     query = request.GET.get('q', '').strip()
-    pagos = Pago.objects.select_related('expediente__cliente').all().order_by('-id')
-    expedientes = Expediente.objects.all()
+    monto_field = DecimalField(max_digits=12, decimal_places=2)
+    pagos = Pago.objects.select_related('expediente__cliente').only(
+        'id',
+        'transaccion_id',
+        'total_deuda',
+        'expediente__id',
+        'expediente__titulo',
+        'expediente__cliente__id',
+        'expediente__cliente__nombre',
+        'expediente__cliente__apellido',
+        'expediente__cliente__rut',
+    ).annotate(
+        total_abonado_calculado=Coalesce(
+            Sum('abonos__monto'),
+            Value(Decimal('0.00')),
+            output_field=monto_field,
+        )
+    ).annotate(
+        saldo_actual=Case(
+            When(
+                total_deuda__gt=F('total_abonado_calculado'),
+                then=F('total_deuda') - F('total_abonado_calculado'),
+            ),
+            default=Value(Decimal('0.00')),
+            output_field=monto_field,
+        )
+    ).order_by('-id')
+    expedientes = Expediente.objects.select_related('cliente').only(
+        'id', 'titulo', 'cliente__id', 'cliente__nombre', 'cliente__apellido'
+    )
 
     if query:
-        pagos = pagos.filter(
-            Q(transaccion_id__icontains=query) |
-            Q(expediente__cliente__nombre__icontains=query) |
-            Q(expediente__cliente__apellido__icontains=query)
+        query_upper = query.upper()
+        reference_prefix = (
+            query_upper[4:] if query_upper.startswith('TXN-') else query_upper
         )
+        search = (
+            Q(transaccion_id__startswith=query_upper)
+            | Q(transaccion_id__startswith=f'TXN-{reference_prefix}')
+            | Q(expediente__cliente__rut__startswith=query)
+            | Q(expediente__cliente__nombre__startswith=query_upper)
+            | Q(expediente__cliente__apellido__startswith=query_upper)
+        )
+        if query.isdecimal() and len(query) <= 19 and int(query) <= 9223372036854775807:
+            search |= Q(pk=int(query))
+
+        name_parts = query_upper.split()
+        if len(name_parts) > 1:
+            for split_at in range(1, len(name_parts)):
+                given_names = ' '.join(name_parts[:split_at])
+                surnames = ' '.join(name_parts[split_at:])
+                search |= Q(
+                    expediente__cliente__nombre__startswith=given_names,
+                    expediente__cliente__apellido__startswith=surnames,
+                )
+                search |= Q(
+                    expediente__cliente__apellido__startswith=given_names,
+                    expediente__cliente__nombre__startswith=surnames,
+                )
+        pagos = pagos.filter(search)
+
+    page_obj = Paginator(pagos, 25).get_page(request.GET.get('page'))
 
     return render(request, 'pagos/transactions.html', {
-        'pagos': pagos,
+        'pagos': page_obj.object_list,
+        'page_obj': page_obj,
         'expedientes': expedientes,
         'busqueda': query,
         'conceptos': CONCEPTO_CHOICES,
@@ -30,6 +91,8 @@ def lista_pagos(request):
     })
 
 # --- CREAR NUEVA OBLIGACIÓN ---
+@login_required
+@require_POST
 def crear_nuevo_pago(request):
     if request.method == 'POST':
         try:
@@ -50,6 +113,8 @@ def crear_nuevo_pago(request):
     return redirect('pagos:lista_pagos')
 
 # --- REGISTRAR ABONO ---
+@login_required
+@require_POST
 def registrar_abono(request, pago_id):
     pago = get_object_or_404(Pago, id=pago_id)
 
@@ -80,6 +145,7 @@ def registrar_abono(request, pago_id):
     return redirect('pagos:lista_pagos')
 
 # --- DETALLE JSON PARA MODALES ---
+@login_required
 def detalle_pago_json(request, pago_id):
     pago = get_object_or_404(Pago, id=pago_id)
     cliente = pago.expediente.cliente
@@ -97,6 +163,11 @@ def detalle_pago_json(request, pago_id):
     return JsonResponse({
         'id': pago.id,
         'nombre': f"{cliente.nombre} {cliente.apellido}",
+        'rut': cliente.rut,
+        'foto_url': cliente.get_foto_url,
+        'foto_disponible': cliente.foto_disponible,
+        'perfil_url': reverse('clientes:detail', args=[cliente.pk]),
+        'total_contrato': float(pago.total_deuda),
         'telefono': cliente.telefono,
         'saldo': float(pago.saldo_pendiente),
         'txn': pago.transaccion_id,
@@ -105,18 +176,44 @@ def detalle_pago_json(request, pago_id):
     })
 
 # --- ELIMINACIÓN ---
+@login_required
+@require_POST
 def eliminar_abono(request, abono_id):
-    abono = get_object_or_404(Abono, id=abono_id)
-    abono.delete()
-    messages.info(request, "Abono eliminado correctamente.")
+    abono = get_object_or_404(
+        Abono.objects.select_related(
+            'pago_asociado__expediente__cliente',
+            'usuario_creador',
+        ),
+        id=abono_id,
+    )
+    _, created = queue_deletion_request(abono, request.user)
+    if created:
+        messages.info(
+            request,
+            "La solicitud para eliminar el abono se envió al Back Office; no se borrará hasta su aprobación.",
+        )
+    else:
+        messages.info(request, "Ya existe una solicitud pendiente para este abono.")
     return redirect('pagos:lista_pagos')
 
+@login_required
+@require_POST
 def eliminar_transaccion(request, pago_id):
-    pago = get_object_or_404(Pago, id=pago_id)
-    pago.delete()
-    messages.info(request, "Transacción eliminada.")
+    pago = get_object_or_404(
+        Pago.objects.select_related('expediente__cliente'),
+        id=pago_id,
+    )
+    _, created = queue_deletion_request(pago, request.user)
+    if created:
+        messages.info(
+            request,
+            "La solicitud para eliminar la transacción completa se envió al Back Office; no se borrará hasta su aprobación.",
+        )
+    else:
+        messages.info(request, "Ya existe una solicitud pendiente para esta transacción.")
     return redirect('pagos:lista_pagos')
 
+@login_required
 def exportar_pago_pdf(request, pago_id):
     pago = get_object_or_404(Pago, id=pago_id)
     return render(request, 'pagos/pages-invoice.html', {'pago': pago})

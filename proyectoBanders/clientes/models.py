@@ -1,7 +1,9 @@
 from django.db import models
 from django.conf import settings
+from django.urls import reverse
 from decimal import Decimal
-from django.db.models import Sum
+from django.db.models import Q, Sum
+from django.db.models.functions import Lower
 
 
 # --- FUNCIONES DE RUTA PARA ARCHIVOS ---
@@ -83,9 +85,46 @@ class Cliente(models.Model):
         verbose_name = "Cliente"
         verbose_name_plural = "Clientes"
         ordering = ['-fecha_registro']
+        indexes = [
+            models.Index(
+                fields=['rut'],
+                name='cli_rut_prefix',
+                opclasses=['varchar_pattern_ops'],
+            ),
+            models.Index(
+                fields=['nombre'],
+                name='cli_nombre_prefix',
+                opclasses=['varchar_pattern_ops'],
+            ),
+            models.Index(
+                fields=['apellido'],
+                name='cli_apellido_prefix',
+                opclasses=['varchar_pattern_ops'],
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                Lower('email'),
+                condition=Q(email__isnull=False) & ~Q(email=''),
+                name='uniq_cliente_email_ci',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.nombre} {self.apellido}"
+
+    @property
+    def foto_disponible(self):
+        return bool(self.foto and self.foto.storage.exists(self.foto.name))
+
+    @property
+    def get_foto_url(self):
+        if self.foto_disponible:
+            return reverse(
+                'media_protegido',
+                kwargs={'ruta_archivo': self.foto.name},
+            )
+        return f"{settings.STATIC_URL}images/users/user-dummy.jpg.jpg"
 
     @property
     def honorarios_totales(self):

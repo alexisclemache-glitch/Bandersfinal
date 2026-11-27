@@ -9,12 +9,16 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.urls import reverse_lazy
 from django.contrib.auth import get_user_model
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.views.decorators.http import require_POST
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.urls import reverse
 
 # Importamos modelos y formularios locales
 from .models import Perfil, DocumentoAdjunto, NotaKeep
 from .forms import PerfilForm, DocumentoForm, NotaKeepForm
+from proyectoBanders.file_validation import validate_document_upload, validate_image_upload
 
 User = get_user_model()
 
@@ -30,7 +34,7 @@ def mfa_verificar_view(request):
     1. Si no tiene mfa_secret, genera uno temporal y muestra el QR.
     2. Si tiene mfa_secret, pide los 6 dígitos.
     """
-    perfil = request.user.perfil
+    perfil, _ = Perfil.objects.get_or_create(user=request.user)
 
     # Si ya verificó esta sesión, directo al dashboard
     if request.session.get('mfa_authenticated'):
@@ -48,8 +52,7 @@ def mfa_verificar_view(request):
 
         totp = pyotp.TOTP(secret)
 
-        # Verificación (Incluye bypass '123456' para desarrollo rápido)
-        if totp.verify(otp_token) or otp_token == "123456":
+        if totp.verify(otp_token):
             # MARCA DE SESIÓN: Esto es lo que lee el Middleware
             request.session['mfa_authenticated'] = True
 
@@ -76,7 +79,7 @@ def mfa_verificar_view(request):
 @login_required
 def qr_code_image(request):
     """Genera dinámicamente la imagen PNG del QR para Google Authenticator."""
-    perfil = request.user.perfil
+    perfil, _ = Perfil.objects.get_or_create(user=request.user)
 
     # Si ya tiene secreto lo usamos, si no, creamos uno nuevo para esta sesión
     if perfil.mfa_secret:
@@ -115,12 +118,6 @@ class ColaboradoresListView(LoginRequiredMixin, ListView):
     context_object_name = 'colaboradores'
 
     def get_queryset(self):
-        # Dr. Cristian (Superusuario) ve a todos para poder aprobarlos
-        if self.request.user.is_superuser:
-            return Perfil.objects.select_related('user').all().order_by(
-                'user__esta_aprobado', 'user__first_name'
-            )
-        # Colaboradores solo ven a sus colegas ya aprobados
         return Perfil.objects.select_related('user').filter(
             user__esta_aprobado=True,
             user__is_active=True
@@ -144,27 +141,119 @@ class PerfilDetailView(LoginRequiredMixin, DetailView):
 
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
+        is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
 
         # Solo el dueño del perfil o el admin pueden subir archivos/notas
         if not (request.user == self.object.user or request.user.is_superuser):
+            if is_ajax:
+                return JsonResponse(
+                    {'success': False, 'message': 'No tienes permiso para modificar este perfil.'},
+                    status=403,
+                )
             messages.error(request, "No tiene permiso para realizar esta acción.")
             return redirect('abogados:perfil_detail', pk=self.object.pk)
 
         # 1. Actualizar Multimedia (Foto, Portada, CV)
         if 'actualizar_imagen' in request.POST:
+            if not any(request.FILES.get(field_name) for field_name in ('foto', 'portada', 'hoja_vida')):
+                message = "Selecciona al menos un archivo para actualizar."
+                if is_ajax:
+                    return JsonResponse(
+                        {'success': False, 'message': message},
+                        status=400,
+                    )
+                messages.warning(request, message)
+                return redirect('abogados:perfil_detail', pk=self.object.pk)
+            try:
+                for field_name in ('foto', 'portada'):
+                    image = request.FILES.get(field_name)
+                    if image:
+                        validate_image_upload(image)
+                hoja_vida = request.FILES.get('hoja_vida')
+                if hoja_vida:
+                    validate_document_upload(hoja_vida)
+            except ValidationError as exc:
+                message = " ".join(exc.messages)
+                if is_ajax:
+                    return JsonResponse(
+                        {'success': False, 'message': message},
+                        status=400,
+                    )
+                messages.error(request, message)
+                return redirect('abogados:perfil_detail', pk=self.object.pk)
+
             if 'foto' in request.FILES: self.object.foto = request.FILES['foto']
             if 'portada' in request.FILES: self.object.portada = request.FILES['portada']
             if 'hoja_vida' in request.FILES: self.object.hoja_vida = request.FILES['hoja_vida']
             self.object.save()
+            if is_ajax:
+                portada_url = (
+                    reverse(
+                        'media_protegido',
+                        kwargs={'ruta_archivo': self.object.portada.name},
+                    )
+                    if self.object.portada_disponible
+                    else f"{settings.STATIC_URL}images/portada_abogados.jpg"
+                )
+                hoja_vida_url = (
+                    reverse(
+                        'media_protegido',
+                        kwargs={'ruta_archivo': self.object.hoja_vida.name},
+                    )
+                    if self.object.hoja_vida_disponible
+                    else ''
+                )
+                return JsonResponse(
+                    {
+                        'success': True,
+                        'document': {
+                            'photo_url': self.object.get_foto_url,
+                            'cover_url': portada_url,
+                            'cv_url': hoja_vida_url,
+                            'cv_available': bool(hoja_vida_url),
+                        },
+                    }
+                )
             messages.success(request, "Multimedia actualizado correctamente.")
 
         # 2. Subir Archivo a la Bóveda
         elif 'subir_archivo' in request.POST:
             form = DocumentoForm(request.POST, request.FILES)
-            if form.is_valid():
+            if not form.is_valid():
+                if is_ajax:
+                    return JsonResponse(
+                        {
+                            'success': False,
+                            'message': 'Revisa el nombre y el archivo seleccionado.',
+                            'errors': form.errors.get_json_data(),
+                        },
+                        status=400,
+                    )
+            else:
                 doc = form.save(commit=False)
                 doc.perfil = self.object
                 doc.save()
+                if is_ajax:
+                    return JsonResponse(
+                        {
+                            'success': True,
+                            'document': {
+                                'id': doc.pk,
+                                'name': doc.nombre,
+                                'icon': doc.extension(),
+                                'uploaded_at': doc.fecha_subida.strftime('%d %b, %Y'),
+                                'download_url': reverse(
+                                    'media_protegido',
+                                    kwargs={'ruta_archivo': doc.archivo.name},
+                                ),
+                                'delete_url': reverse(
+                                    'abogados:documento_delete',
+                                    args=[doc.pk],
+                                ),
+                            },
+                        },
+                        status=201,
+                    )
                 messages.success(request, "Documento añadido a la bóveda.")
 
         # 3. Crear Nota Rápida
@@ -185,6 +274,12 @@ class PerfilUpdateView(LoginRequiredMixin, UpdateView):
     form_class = PerfilForm
     template_name = 'abogados/perfil_form.html'
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.is_superuser:
+            return queryset
+        return queryset.filter(user=self.request.user)
+
     def get_success_url(self):
         messages.success(self.request, "Perfil profesional actualizado.")
         return reverse_lazy('abogados:perfil_detail', kwargs={'pk': self.object.pk})
@@ -193,37 +288,6 @@ class PerfilUpdateView(LoginRequiredMixin, UpdateView):
 # ========================================================
 # --- CONTROL ADMINISTRATIVO ---
 # ========================================================
-
-@login_required
-def colaborador_toggle(request, pk):
-    """Aprueba o suspende a un abogado (Solo Superusuarios)."""
-    if not request.user.is_superuser:
-        messages.error(request, "Acceso denegado. Solo la Dirección puede aprobar cuentas.")
-        return redirect('abogados:colaboradores_list')
-
-    perfil = get_object_or_404(Perfil, pk=pk)
-    u = perfil.user
-    u.esta_aprobado = not u.esta_aprobado
-    u.save()
-
-    estado = "ACTIVADO" if u.esta_aprobado else "SUSPENDIDO"
-    messages.info(request, f"El abogado {u.get_full_name()} ahora está {estado}.")
-    return redirect('abogados:colaboradores_list')
-
-
-@login_required
-def colaborador_delete(request, pk):
-    """Elimina permanentemente a un colaborador (Solo Superusuarios)."""
-    if not request.user.is_superuser:
-        messages.error(request, "Acceso denegado.")
-        return redirect('abogados:colaboradores_list')
-
-    perfil = get_object_or_404(Perfil, pk=pk)
-    usuario = perfil.user
-    usuario.delete()  # El Perfil se borrará automáticamente por el CASCADE
-    messages.success(request, "Colaborador eliminado del sistema.")
-    return redirect('abogados:colaboradores_list')
-
 
 @login_required
 def nota_keep_delete(request, pk):
@@ -236,12 +300,24 @@ def nota_keep_delete(request, pk):
 
 
 @login_required
+@require_POST
 def documento_adjunto_delete(request, pk):
     doc = get_object_or_404(DocumentoAdjunto, pk=pk)
     pk_perfil = doc.perfil.pk
-    if request.user == doc.perfil.user or request.user.is_superuser:
-        doc.delete()  # El archivo físico se borra gracias a la señal (Signal) en models.py
-        messages.success(request, "Archivo eliminado de la bóveda.")
+    is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
+    if request.user != doc.perfil.user and not request.user.is_superuser:
+        if is_ajax:
+            return JsonResponse(
+                {'success': False, 'message': 'No tienes permiso para eliminar este archivo.'},
+                status=403,
+            )
+        messages.error(request, "No tiene permiso para eliminar este archivo.")
+        return redirect('abogados:perfil_detail', pk=pk_perfil)
+
+    doc.delete()
+    if is_ajax:
+        return JsonResponse({'success': True})
+    messages.success(request, "Archivo eliminado de la bóveda.")
     return redirect('abogados:perfil_detail', pk=pk_perfil)
 
 
@@ -251,13 +327,40 @@ def media_protegido(request, ruta_archivo):
     Vista de seguridad para servir archivos de MEDIA.
     Asegura que nadie externo pueda ver los PDFs o fotos mediante URL directa.
     """
-    full_path = os.path.join(settings.MEDIA_ROOT, ruta_archivo)
+    if not request.session.get('mfa_authenticated') or \
+            (not request.user.is_superuser and not request.user.esta_aprobado):
+        return HttpResponseForbidden("Acceso restringido a colaboradores aprobados.")
 
-    if not os.path.exists(full_path):
+    media_root = os.path.realpath(settings.MEDIA_ROOT)
+    full_path = os.path.realpath(os.path.join(media_root, ruta_archivo))
+    try:
+        dentro_de_media = os.path.commonpath([media_root, full_path]) == media_root
+    except ValueError:
+        dentro_de_media = False
+
+    if not dentro_de_media:
+        raise Http404("El documento solicitado no existe.")
+
+    if not os.path.isfile(full_path):
         raise Http404("El documento solicitado no existe.")
 
     ext = os.path.splitext(full_path)[1].lower()
     es_imagen = ext in ['.jpg', '.jpeg', '.png', '.webp']
 
     # Si es imagen, se muestra; si es PDF u otro, se descarga
-    return FileResponse(open(full_path, 'rb'), as_attachment=not es_imagen)
+    content_type = None
+    if es_imagen:
+        content_type = {
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.png': 'image/png',
+            '.webp': 'image/webp',
+        }[ext]
+
+    response = FileResponse(
+        open(full_path, 'rb'),
+        as_attachment=not es_imagen,
+        content_type=content_type,
+    )
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response

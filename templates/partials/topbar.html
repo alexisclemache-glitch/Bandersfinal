@@ -86,14 +86,18 @@
                     <span class="d-block text-muted fs-11 text-uppercase">Mi Perfil</span>
                 </div>
 
-                {# CAMBIO CLAVE AQUÍ: De .url a {% url 'media_protegido' ... %} #}
-                {% if user.perfil and user.perfil.foto %}
+                {% if user.is_authenticated and user.perfil and user.perfil.foto_disponible %}
                     <img src="{% url 'media_protegido' user.perfil.foto.name %}"
                          class="rounded-circle border shadow-sm"
                          width="38" height="38"
                          style="object-fit: cover;">
+                {% elif user.is_authenticated and user.perfil %}
+                    <img src="{{ user.perfil.get_foto_url }}"
+                         class="rounded-circle border"
+                         width="38" height="38"
+                         style="object-fit: cover;">
                 {% else %}
-                    <img src="{% static 'images/users/user-dummy.jpg' %}"
+                    <img src="{% static 'images/users/user-dummy.jpg.jpg' %}"
                          class="rounded-circle border"
                          width="38" height="38">
                 {% endif %}

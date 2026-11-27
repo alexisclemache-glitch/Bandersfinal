@@ -7,57 +7,29 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
 
-<div class="container-fluid py-5" style="font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; min-height: 100vh;">
+<div class="container-fluid py-5 directory-page" style="font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; min-height: 100vh;">
 
     {# HEADER #}
-    <div class="row mb-5">
+    <div class="row mb-4 directory-header">
         <div class="col-md-8">
             <span class="badge bg-soft-primary text-primary px-3 py-2 rounded-pill fw-bold mb-2 text-uppercase ls-1" style="font-size: 0.65rem;">Staff Profesional</span>
             <h2 class="fw-800 text-dark mb-1" style="letter-spacing: -1px;">Directorio de Colaboradores</h2>
             <p class="text-muted fw-500">Gestión de especialistas y activos legales de la firma.</p>
         </div>
         {% if user.is_superuser %}
-        <div class="col-md-4 text-md-end d-flex align-items-center justify-content-md-end">
-            <div class="admin-status px-3 py-2 rounded-4 border d-inline-flex align-items-center bg-white shadow-sm">
-                <span class="status-dot pulse {% if pendientes_conteo > 0 %}bg-warning{% else %}bg-success{% endif %} me-2"></span>
-                <span class="small fw-700 text-dark">
-                    {% if pendientes_conteo > 0 %}
-                        {{ pendientes_conteo }} Pendiente{{ pendientes_conteo|pluralize }} por Aprobar
-                    {% else %}
-                        Panel de Control Admin
-                    {% endif %}
-                </span>
-            </div>
+        <div class="col-md-4 text-md-end">
+            <a href="{% url 'backoffice:index' %}" class="btn btn-light border rounded-pill px-4 py-2 shadow-sm">
+                <i class="ri-shield-user-line me-1"></i> Abrir Back Office
+            </a>
         </div>
         {% endif %}
     </div>
 
     {# GRID DE COLABORADORES #}
-    <div class="row g-4">
+    <div class="row g-4 align-items-stretch collaborator-grid">
         {% for colab in colaboradores %}
         <div class="col-md-6 col-lg-4 col-xl-3">
             <div class="card-premium h-100 {% if not colab.user.esta_aprobado %}border-warning-subtle bg-light-subtle shadow-none{% endif %}">
-
-                {# ACCIONES DE ADMIN #}
-                {% if user.is_superuser %}
-                <div class="admin-actions-container d-flex gap-2">
-                    <a href="{% url 'abogados:colaborador_toggle' colab.pk %}"
-                       class="btn-admin-pro {% if colab.user.esta_aprobado %}is-active{% else %}is-inactive{% endif %}"
-                       title="{% if colab.user.esta_aprobado %}Revocar Acceso{% else %}Conceder Acceso{% endif %}">
-                        {% if colab.user.esta_aprobado %}
-                            <iconify-icon icon="solar:shield-check-bold-duotone"></iconify-icon>
-                        {% else %}
-                            <iconify-icon icon="solar:shield-warning-bold-duotone" class="text-warning"></iconify-icon>
-                        {% endif %}
-                    </a>
-
-                    {% if colab.user != request.user %}
-                    <button type="button" class="btn-admin-pro is-danger" data-bs-toggle="modal" data-bs-target="#delModal{{ colab.pk }}">
-                        <iconify-icon icon="solar:trash-bin-minimalistic-bold-duotone"></iconify-icon>
-                    </button>
-                    {% endif %}
-                </div>
-                {% endif %}
 
                 <div class="card-content text-center">
                     <div class="avatar-box mb-4">
@@ -65,7 +37,9 @@
 
                         <img src="{{ colab.get_foto_url }}"
                              class="profile-img {% if not colab.user.esta_aprobado %}is-offline{% endif %}"
-                             alt="{{ colab.user.username }}">
+                             alt="Foto de {{ colab.user.get_full_name|default:colab.user.username }}"
+                             loading="lazy"
+                             decoding="async">
 
                         {# INDICADOR DE MFA #}
                         {% if colab.tiene_mfa %}
@@ -79,8 +53,9 @@
                         {% endif %}
                     </div>
 
-                    <h5 class="fw-800 text-dark mb-1">{{ colab.user.get_full_name|default:colab.user.username }}</h5>
+                    <h5 class="fw-800 text-dark mb-1 collaborator-name">{{ colab.user.get_full_name|default:colab.user.username }}</h5>
                     <p class="text-primary-pro fw-700 small mb-1 text-uppercase ls-1">{{ colab.especialidad|default:"Abogado Jurídico" }}</p>
+                    <p class="text-muted small mb-2 collaborator-city">{% if colab.ciudad %}{{ colab.ciudad }}{% else %}&nbsp;{% endif %}</p>
 
                     {% if not colab.user.esta_aprobado %}
                         <span class="badge bg-soft-warning text-warning mb-3 px-2 py-1 rounded-pill fw-bold" style="font-size: 0.6rem;">PENDIENTE DE APROBACIÓN</span>
@@ -122,29 +97,6 @@
     </div>
 </div>
 
-{# --- AQUÍ LA SOLUCIÓN: MODALES FUERA DEL GRID PARA QUE NO OCUPEN ESPACIO --- #}
-{% for colab in colaboradores %}
-    {% if user.is_superuser and colab.user != request.user %}
-    <div class="modal fade" id="delModal{{ colab.pk }}" tabindex="-1" aria-hidden="true" style="z-index: 9999;">
-        <div class="modal-dialog modal-dialog-centered modal-sm">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 24px;">
-                <div class="modal-body p-4 text-center">
-                    <div class="text-danger mb-3">
-                        <iconify-icon icon="solar:danger-triangle-bold-duotone" style="font-size: 50px;"></iconify-icon>
-                    </div>
-                    <h5 class="fw-800 text-dark">¿Eliminar Colaborador?</h5>
-                    <p class="text-muted small mb-4">Esta acción borrará a <b>{{ colab.user.get_full_name|default:colab.user.email }}</b> permanentemente.</p>
-                    <div class="d-grid gap-2">
-                        <a href="{% url 'abogados:colaborador_delete' colab.pk %}" class="btn btn-danger rounded-pill fw-bold py-2">Sí, Eliminar</a>
-                        <button type="button" class="btn btn-light rounded-pill fw-bold py-2" data-bs-dismiss="modal">Cancelar</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    {% endif %}
-{% endfor %}
-
 {% endblock page_content %}
 
 {% block extra_css %}
@@ -166,7 +118,22 @@
         transition: all 0.3s ease-in-out;
         position: relative;
         z-index: 1; /* Bajo para que no tape los modales */
+        display: flex;
     }
+    .card-content {
+        width: 100%;
+        min-height: 390px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    .collaborator-name {
+        min-height: 3rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .collaborator-city { min-height: 1.5rem; }
     .card-premium:hover {
         transform: translateY(-5px);
         box-shadow: 0 15px 35px rgba(64, 81, 137, 0.1);
@@ -246,6 +213,7 @@
         justify-content: center;
         text-decoration: none;
         transition: 0.3s;
+        margin-top: auto;
     }
     .btn-premium-action:hover { background: #405189; transform: scale(1.02); }
 
@@ -253,5 +221,12 @@
     .pulse { animation: pulse-animation 2s infinite; }
     @keyframes pulse-animation { 0% { box-shadow: 0 0 0 0px rgba(245, 158, 11, 0.4); } 100% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); } }
     .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    .directory-page { padding-top: 5rem !important; }
+    @media (max-width: 767.98px) {
+        .directory-page { padding: 5rem 1rem 2rem !important; }
+        .directory-header { gap: .75rem; }
+        .card-content { min-height: 360px; }
+    }
 </style>
 {% endblock extra_css %}

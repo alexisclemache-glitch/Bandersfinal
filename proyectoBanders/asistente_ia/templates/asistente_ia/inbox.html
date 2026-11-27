@@ -12,21 +12,26 @@
             <div class="p-4 border-bottom bg-white">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <h6 class="text-uppercase fw-bold ls-1 text-primary m-0" style="font-size: 11px;">Expedientes Digitales</h6>
-                    <span class="badge bg-light text-dark border fw-normal">{{ notebooks|length }}</span>
+                    <span id="notebook-count" class="badge bg-light text-dark border fw-normal">{{ notebooks|length }}</span>
                 </div>
                 <p class="text-muted small m-0">Historial de análisis IA</p>
             </div>
 
             <div class="flex-grow-1 overflow-auto p-3 custom-scroll" id="historial-lista">
                 {% for notebook in notebooks %}
-                <div class="history-card mb-3 animate__animated animate__fadeIn"
+                <div id="notebook-{{ notebook.id }}" class="history-card mb-3 animate__animated animate__fadeIn"
                      onclick="cargarEscrito('{{ notebook.titulo_caso|escapejs }}', '{{ notebook.contenido_escrito|escapejs }}')">
                     <div class="card-body-legal">
                         <div class="d-flex justify-content-between align-items-start mb-2">
                             <div class="icon-box-card">
                                 <i class="ri-scales-2-line"></i>
                             </div>
-                            <button class="btn-delete-card" onclick="event.stopPropagation(); eliminarRegistro('{{ notebook.id }}')" title="Eliminar registro">
+                            <button class="btn-delete-card"
+                                    type="button"
+                                    data-notebook-id="{{ notebook.id }}"
+                                    data-delete-url="{% url 'asistente_ia:eliminar_cuaderno' notebook.pk %}"
+                                    onclick="event.stopPropagation(); eliminarRegistro(this)"
+                                    title="Eliminar registro">
                                 <i class="ri-delete-bin-line"></i>
                             </button>
                         </div>
@@ -38,23 +43,41 @@
                     </div>
                 </div>
                 {% empty %}
-                <div class="text-center mt-5 opacity-50">
+                <div id="notebook-empty-state" class="text-center mt-5 opacity-50">
                     <i class="ri-inbox-archive-line fs-1"></i>
                     <p class="small mt-2">No hay expedientes guardados</p>
                 </div>
                 {% endfor %}
+                <div id="notebook-feedback" class="small" role="status" aria-live="polite" hidden></div>
             </div>
         </div>
 
         <div class="col-md-9 d-flex flex-column h-100 bg-white">
-            <div class="header-minimal px-4 no-print">
-                <div class="d-flex align-items-center">
-                    <div class="ai-badge-modern me-3">
-                        <i class="ri-robot-2-fill"></i>
+            <div class="header-minimal px-3 px-md-4 no-print">
+                <div class="d-flex justify-content-between align-items-center gap-3 h-100">
+                    <div class="d-flex align-items-center min-w-0">
+                        <div class="ai-badge-modern me-3">
+                            <i class="ri-robot-2-fill"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h6 class="m-0 fw-bold">Banders AI <span class="text-primary" style="font-size: 10px;">PRO</span></h6>
+                            <small class="text-muted d-block text-truncate">Análisis jurídico con Gemini</small>
+                            <small class="text-success d-block">
+                                {% if not gemini_key_encryption_ready %}Configuración segura pendiente
+                                {% elif gemini_key_configured %}Clave personal lista
+                                {% elif shared_key_configured %}Clave institucional disponible
+                                {% else %}Configura una clave para comenzar
+                                {% endif %}
+                            </small>
+                        </div>
                     </div>
-                    <div>
-                        <h6 class="m-0 fw-bold">Banders AI <span class="text-primary" style="font-size: 10px;">PRO</span></h6>
-                        <small class="text-muted">Análisis jurídico de alta precisión (Gemini 2.5)</small>
+                    <div class="d-flex gap-2 flex-shrink-0">
+                        <a href="{% url 'asistente_ia:biblioteca_legal' %}" class="btn btn-sm btn-outline-primary">
+                            <i class="ri-archive-line me-1"></i><span class="d-none d-sm-inline">Biblioteca</span>
+                        </a>
+                        <a href="{% url 'asistente_ia:configurar_clave_gemini' %}" class="btn btn-sm btn-primary">
+                            <i class="ri-key-2-line me-1"></i><span class="d-none d-sm-inline">Clave API de Google</span><span class="d-sm-none">API Key</span>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -75,6 +98,37 @@
 
             <div class="p-4 bg-white border-top no-print">
                 <div class="max-width-chat mx-auto">
+                    {% if legal_references %}
+                    <details class="reference-picker mb-3">
+                        <summary class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <span><i class="ri-book-marked-line me-1 text-primary"></i> Usar documentos de mi biblioteca</span>
+                            <a href="{% url 'asistente_ia:biblioteca_legal' %}" class="small" onclick="event.stopPropagation()">Administrar biblioteca</a>
+                        </summary>
+                        <p class="small text-muted mt-2 mb-2">
+                            Solo se enviará a Google Gemini el texto de los documentos que selecciones aquí.
+                        </p>
+                        <div class="reference-list">
+                            {% for reference in legal_references %}
+                            <label class="reference-option">
+                                <input class="form-check-input reference-checkbox" type="checkbox"
+                                       name="reference_ids" value="{{ reference.pk }}">
+                                <span class="min-w-0">
+                                    <strong class="d-block text-truncate">{{ reference.titulo }}</strong>
+                                    <small class="text-muted d-block text-truncate">{{ reference.nombre_original }}</small>
+                                </span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        <div id="reference-limit-message" class="small text-warning mt-2" role="status" hidden>
+                            Límite alcanzado: seleccionaste cinco documentos.
+                        </div>
+                    </details>
+                    {% else %}
+                    <div class="small text-muted mb-3">
+                        <a href="{% url 'asistente_ia:biblioteca_legal' %}">Crea tu biblioteca privada</a>
+                        con PDF y DOCX para usar sus textos como referencia.
+                    </div>
+                    {% endif %}
                     <div id="file-preview-container" class="d-none mb-3">
                         <div class="file-card-preview border-primary-subtle p-2 bg-light rounded d-flex align-items-center">
                             <i class="ri-file-search-line fs-3 text-primary me-3"></i>
@@ -104,7 +158,7 @@
 
 <style>
 /* --- ESTILOS DE INTERFAZ --- */
-.ia-workspace { height: calc(100vh - 70px); background: #fff; font-family: 'Inter', sans-serif; overflow: hidden; }
+.ia-workspace { height: calc(100vh - 142px); min-height: 480px; margin-top: 4rem; background: #fff; font-family: 'Inter', sans-serif; overflow: hidden; }
 .sidebar-professional { background: #fcfcfd; border-right: 1px solid #f0f0f2 !important; }
 .custom-scroll::-webkit-scrollbar { width: 4px; }
 .custom-scroll::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
@@ -127,12 +181,26 @@
 
 .input-container-premium { background: #fff; border-radius: 16px; padding: 10px 15px; display: flex; align-items: center; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.03); }
 .textarea-premium { border: none; flex-grow: 1; padding: 8px 12px; outline: none; font-size: 15px; resize: none; max-height: 200px; }
+.reference-picker { padding: .8rem 1rem; border: 1px solid #e6eaf0; border-radius: 14px; background: #fbfcfe; }
+.reference-picker summary { cursor: pointer; color: #334155; font-size: .85rem; font-weight: 600; }
+.reference-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .5rem; max-height: 170px; overflow-y: auto; }
+.reference-option { display: flex; align-items: flex-start; gap: .6rem; padding: .65rem; border: 1px solid #e8edf4; border-radius: 10px; background: #fff; cursor: pointer; min-width: 0; }
+.reference-option .form-check-input { margin-top: .2rem; flex: 0 0 auto; }
 
 .btn-attach-premium { background: #f1f5f9; border: none; width: 36px; height: 36px; border-radius: 10px; color: #64748b; margin-right: 10px; }
 .btn-send-premium { background: #2563eb; color: white; border: none; padding: 8px 20px; border-radius: 10px; font-weight: 600; transition: 0.2s; }
 .btn-send-premium:hover { background: #1d4ed8; }
 
 .icon-circle-large { width: 80px; height: 80px; background: #f0f7ff; color: #2563eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; }
+
+@media (max-width: 575.98px) {
+    .ia-workspace { height: calc(100vh - 130px); min-height: 460px; margin-top: 3.5rem; }
+    .header-minimal { height: 82px; }
+    .header-minimal .btn { padding: .4rem .55rem; font-size: .75rem; }
+    .input-container-premium { flex-wrap: wrap; }
+    .textarea-premium { min-width: 0; }
+    .btn-send-premium { margin-left: auto; }
+}
 
 /* Botón de copiar */
 .btn-copy-action { color: #64748b; border: 1px solid #e2e8f0; transition: all 0.2s; background: white; }
@@ -206,6 +274,40 @@
         document.getElementById('file-preview-container').classList.add('d-none');
     }
 
+    function appendTextBubble(text, className = 'user-bubble no-print') {
+        const bubble = document.createElement('div');
+        bubble.className = className;
+        bubble.textContent = text;
+        document.getElementById('chat-window').appendChild(bubble);
+        return bubble;
+    }
+
+    function renderLegalContent(target, source) {
+        const parsed = new DOMParser().parseFromString(String(source || ''), 'text/html');
+        const allowedTags = new Set(['P', 'STRONG', 'UL', 'OL', 'LI', 'EM', 'BR']);
+        const blockedTags = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'SVG', 'MATH']);
+
+        function cleanNode(node) {
+            if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent);
+            if (node.nodeType !== Node.ELEMENT_NODE || blockedTags.has(node.tagName)) return null;
+
+            const children = Array.from(node.childNodes).map(cleanNode).filter(Boolean);
+            if (!allowedTags.has(node.tagName)) {
+                const fragment = document.createDocumentFragment();
+                children.forEach(child => fragment.appendChild(child));
+                return fragment;
+            }
+
+            const cleanElement = document.createElement(node.tagName.toLowerCase());
+            children.forEach(child => cleanElement.appendChild(child));
+            return cleanElement;
+        }
+
+        target.replaceChildren();
+        Array.from(parsed.body.childNodes).map(cleanNode).filter(Boolean)
+            .forEach(node => target.appendChild(node));
+    }
+
     async function copiarTexto(btn) {
         const card = btn.closest('.ai-response-card');
         const contenido = card.querySelector('.contenido-legal-render').innerText;
@@ -225,21 +327,27 @@
         const chat = document.getElementById('chat-window');
         document.querySelector('.welcome-section')?.remove();
 
-        chat.innerHTML += `
-            <div class="user-bubble no-print">
-                <i class="ri-folder-open-line me-2 text-primary"></i> <strong>Recuperado:</strong> ${titulo}
-            </div>
-            <div class="ai-response-card animate__animated animate__fadeIn">
-                <div class="contenido-legal-render">${contenido}</div>
-                <div class="mt-4 border-top pt-3 d-flex justify-content-end gap-2 no-print">
-                    <button class="btn btn-sm btn-copy-action rounded-pill px-3" onclick="copiarTexto(this)">
-                        <i class="ri-file-copy-line me-1"></i> Copiar Todo
-                    </button>
-                    <button class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="window.print()">
-                        <i class="ri-printer-line me-1"></i> Imprimir Borrador
-                    </button>
-                </div>
-            </div>`;
+        appendTextBubble(`Recuperado: ${titulo}`);
+        const card = document.createElement('div');
+        card.className = 'ai-response-card animate__animated animate__fadeIn';
+        const content = document.createElement('div');
+        content.className = 'contenido-legal-render';
+        renderLegalContent(content, contenido);
+        const actions = document.createElement('div');
+        actions.className = 'mt-4 border-top pt-3 d-flex justify-content-end gap-2 no-print';
+        const copy = document.createElement('button');
+        copy.className = 'btn btn-sm btn-copy-action rounded-pill px-3';
+        copy.type = 'button';
+        copy.textContent = 'Copiar Todo';
+        copy.addEventListener('click', () => copiarTexto(copy));
+        const print = document.createElement('button');
+        print.className = 'btn btn-sm btn-outline-primary rounded-pill px-3';
+        print.type = 'button';
+        print.textContent = 'Imprimir Borrador';
+        print.addEventListener('click', () => window.print());
+        actions.append(copy, print);
+        card.append(content, actions);
+        chat.appendChild(card);
         chat.scrollTop = chat.scrollHeight;
     }
 
@@ -248,11 +356,16 @@
         const btn = document.getElementById('btn-enviar');
         const chat = document.getElementById('chat-window');
         const prompt = promptInput.value;
+        const selectedReferences = Array.from(
+            document.querySelectorAll('.reference-checkbox:checked')
+        );
 
-        if (!prompt && !archivoSeleccionado) return;
+        if (!prompt && !archivoSeleccionado && !selectedReferences.length) return;
 
         document.querySelector('.welcome-section')?.remove();
-        chat.innerHTML += `<div class="user-bubble no-print">${prompt || 'Analizando archivo adjunto...'}</div>`;
+        appendTextBubble(
+            prompt || (archivoSeleccionado ? 'Analizando archivo adjunto...' : 'Preparando borrador con referencias seleccionadas...')
+        );
 
         btn.disabled = true;
         btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span> Procesando...`;
@@ -261,6 +374,7 @@
         formData.append('prompt', prompt);
         formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
         if (archivoSeleccionado) formData.append('archivo', archivoSeleccionado);
+        selectedReferences.forEach(reference => formData.append('reference_ids', reference.value));
 
         try {
             const resp = await fetch("{% url 'asistente_ia:generar_escrito_gemini' %}", {
@@ -271,37 +385,59 @@
 
             if (data.status === 'success') {
                 ultimaRespuestaAI = data.respuesta;
-                chat.innerHTML += `
-                    <div class="ai-response-card animate__animated animate__fadeInUp">
-                        <div class="contenido-legal-render">${data.respuesta}</div>
-                        <div class="mt-4 border-top pt-3 d-flex justify-content-between no-print">
-                            <button class="btn btn-sm btn-dark rounded-pill px-4" onclick="guardarRegistro('${prompt.substring(0,25) || 'Consulta IA'}')">
-                                <i class="ri-save-line me-1"></i> Guardar en Historial
-                            </button>
-                            <div class="d-flex gap-2">
-                                <button class="btn btn-sm btn-copy-action rounded-pill px-3" onclick="copiarTexto(this)">
-                                    <i class="ri-file-copy-line me-1"></i> Copiar Todo
-                                </button>
-                                <button class="btn btn-sm btn-outline-primary rounded-pill px-4" onclick="window.print()">
-                                    <i class="ri-printer-line me-1"></i> Imprimir
-                                </button>
-                            </div>
-                        </div>
-                    </div>`;
+                const card = document.createElement('div');
+                card.className = 'ai-response-card animate__animated animate__fadeInUp';
+                const content = document.createElement('div');
+                content.className = 'contenido-legal-render';
+                renderLegalContent(content, data.respuesta);
+                const actions = document.createElement('div');
+                actions.className = 'mt-4 border-top pt-3 d-flex flex-wrap justify-content-between gap-2 no-print';
+                const save = document.createElement('button');
+                save.className = 'btn btn-sm btn-dark rounded-pill px-4';
+                save.type = 'button';
+                save.innerHTML = '<i class="ri-save-line me-1"></i> Guardar en Historial';
+                save.addEventListener('click', () => guardarRegistro(prompt.substring(0, 25) || 'Consulta IA'));
+                const rightActions = document.createElement('div');
+                rightActions.className = 'd-flex gap-2';
+                const copy = document.createElement('button');
+                copy.className = 'btn btn-sm btn-copy-action rounded-pill px-3';
+                copy.type = 'button';
+                copy.textContent = 'Copiar Todo';
+                copy.addEventListener('click', () => copiarTexto(copy));
+                const print = document.createElement('button');
+                print.className = 'btn btn-sm btn-outline-primary rounded-pill px-4';
+                print.type = 'button';
+                print.textContent = 'Imprimir';
+                print.addEventListener('click', () => window.print());
+                rightActions.append(copy, print);
+                actions.append(save, rightActions);
+                card.append(content, actions);
+                chat.appendChild(card);
             } else {
-                chat.innerHTML += `<div class="alert alert-warning no-print"><strong>Aviso:</strong> ${data.message}</div>`;
+                appendTextBubble(`Aviso: ${data.message}`, 'alert alert-warning no-print');
             }
         } catch (e) {
-            chat.innerHTML += `<div class="alert alert-danger no-print"><strong>Error:</strong> No se pudo conectar.</div>`;
+            appendTextBubble('Error: No se pudo conectar.', 'alert alert-danger no-print');
         } finally {
             btn.disabled = false;
             btn.innerHTML = `<i class="ri-sparkling-fill me-2"></i> Procesar`;
             promptInput.value = "";
             promptInput.style.height = "auto";
             cancelarArchivo();
+            selectedReferences.forEach(reference => { reference.checked = false; });
             chat.scrollTop = chat.scrollHeight;
         }
     }
+
+    document.querySelectorAll('.reference-checkbox').forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            const selectedCount = document.querySelectorAll('.reference-checkbox:checked').length;
+            if (selectedCount > 5) this.checked = false;
+            const limitMessage = document.getElementById('reference-limit-message');
+            const currentCount = document.querySelectorAll('.reference-checkbox:checked').length;
+            if (limitMessage) limitMessage.hidden = currentCount < 5;
+        });
+    });
 
     async function guardarRegistro(titulo) {
         let formData = new FormData();
@@ -309,18 +445,121 @@
         formData.append('contenido', ultimaRespuestaAI);
         formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
         try {
-            const resp = await fetch("{% url 'asistente_ia:guardar_en_notebook' %}", { method: 'POST', body: formData });
-            if(resp.ok) { alert("Guardado"); location.reload(); }
-        } catch (error) { alert("Error"); }
+            const resp = await fetch("{% url 'asistente_ia:guardar_en_notebook' %}", {
+                method: 'POST',
+                body: formData,
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            const data = await resp.json();
+            if (!resp.ok || data.status !== 'success') throw new Error(data.message || 'No se pudo guardar el análisis.');
+            agregarNotebook(data);
+            mostrarNotebookFeedback('Análisis guardado en el historial.', true);
+        } catch (error) {
+            mostrarNotebookFeedback(error.message || 'No se pudo guardar el análisis.', false);
+        }
     }
 
-    async function eliminarRegistro(id) {
-        if(confirm("¿Eliminar expediente?")) {
-            let formData = new FormData();
-            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-            await fetch(`/asistente-ia/eliminar-escrito/${id}/`, { method: 'POST', body: formData });
-            location.reload();
+    async function eliminarRegistro(button) {
+        if (!confirm("¿Eliminar este análisis del historial?")) return;
+        button.disabled = true;
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        try {
+            const response = await fetch(button.dataset.deleteUrl, {
+                method: 'POST',
+                body: formData,
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') throw new Error(data.message || 'No se pudo eliminar el análisis.');
+
+            const card = document.getElementById(`notebook-${button.dataset.notebookId}`);
+            if (card) card.remove();
+            const count = document.getElementById('notebook-count');
+            count.textContent = String(Math.max(0, Number(count.textContent) - 1));
+            if (Number(count.textContent) === 0) mostrarHistorialVacio();
+            mostrarNotebookFeedback('Análisis eliminado del historial.', true);
+        } catch (error) {
+            mostrarNotebookFeedback(error.message || 'No se pudo eliminar el análisis.', false);
+            button.disabled = false;
         }
+    }
+
+    function agregarNotebook(data) {
+        const emptyState = document.getElementById('notebook-empty-state');
+        if (emptyState) emptyState.remove();
+
+        const card = document.createElement('div');
+        card.id = `notebook-${data.id}`;
+        card.className = 'history-card mb-3 animate__animated animate__fadeIn';
+        card.addEventListener('click', function() {
+            cargarEscrito(data.titulo_caso, data.contenido_escrito);
+        });
+
+        const body = document.createElement('div');
+        body.className = 'card-body-legal';
+        const top = document.createElement('div');
+        top.className = 'd-flex justify-content-between align-items-start mb-2';
+        const iconBox = document.createElement('div');
+        iconBox.className = 'icon-box-card';
+        const icon = document.createElement('i');
+        icon.className = 'ri-scales-2-line';
+        iconBox.appendChild(icon);
+        const deleteButton = document.createElement('button');
+        deleteButton.className = 'btn-delete-card';
+        deleteButton.type = 'button';
+        deleteButton.dataset.notebookId = data.id;
+        deleteButton.dataset.deleteUrl = `{% url 'asistente_ia:eliminar_cuaderno' 0 %}`.replace('/0/', `/${data.id}/`);
+        deleteButton.title = 'Eliminar registro';
+        deleteButton.addEventListener('click', function(event) {
+            event.stopPropagation();
+            eliminarRegistro(deleteButton);
+        });
+        const deleteIcon = document.createElement('i');
+        deleteIcon.className = 'ri-delete-bin-line';
+        deleteButton.appendChild(deleteIcon);
+        top.append(iconBox, deleteButton);
+
+        const title = document.createElement('h6');
+        title.className = 'card-title-legal text-truncate';
+        title.textContent = data.titulo_caso;
+        const footer = document.createElement('div');
+        footer.className = 'card-footer-legal';
+        const date = document.createElement('span');
+        date.textContent = data.fecha_creacion;
+        const open = document.createElement('span');
+        open.className = 'ms-auto';
+        open.textContent = 'Abrir';
+        footer.append(date, open);
+        body.append(top, title, footer);
+        card.appendChild(body);
+        document.getElementById('historial-lista').prepend(card);
+
+        const count = document.getElementById('notebook-count');
+        count.textContent = String(Number(count.textContent) + 1);
+    }
+
+    function mostrarHistorialVacio() {
+        if (document.getElementById('notebook-empty-state')) return;
+        const emptyState = document.createElement('div');
+        emptyState.id = 'notebook-empty-state';
+        emptyState.className = 'text-center mt-5 opacity-50';
+        const icon = document.createElement('i');
+        icon.className = 'ri-inbox-archive-line fs-1';
+        const text = document.createElement('p');
+        text.className = 'small mt-2';
+        text.textContent = 'No hay análisis guardados';
+        emptyState.append(icon, text);
+        document.getElementById('historial-lista').prepend(emptyState);
+    }
+
+    function mostrarNotebookFeedback(message, success) {
+        const feedback = document.getElementById('notebook-feedback');
+        feedback.className = success ? 'alert alert-success small' : 'alert alert-danger small';
+        feedback.textContent = message;
+        feedback.hidden = false;
     }
 </script>
 {% endblock %}

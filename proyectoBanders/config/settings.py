@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from django.contrib.messages import constants as messages
+from django.core.exceptions import ImproperlyConfigured
 
 # ==========================================
 # 1. RUTAS BÁSICAS Y CARGA DE ENTORNO
@@ -16,22 +17,28 @@ sys.path.insert(0, os.path.join(BASE_DIR, 'proyectoBanders'))
 load_dotenv(os.path.join(BASE_DIR, '.env'))
 
 # ==========================================
-# 2. SEGURIDAD DE PRODUCCIÓN
+# 2. SEGURIDAD
 # ==========================================
 SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY:
+    raise ImproperlyConfigured('SECRET_KEY must be configured in the environment.')
+
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
-
-# MODO PRODUCCIÓN ACTIVADO
-DEBUG = False
-
-# Hosts autorizados (Dominio y IP de tu Contabo)
+GEMINI_CREDENTIAL_ENCRYPTION_KEY = os.getenv('GEMINI_CREDENTIAL_ENCRYPTION_KEY')
+DEBUG = os.getenv('DEBUG', 'False').strip().lower() in {'1', 'true', 'yes'}
 ALLOWED_HOSTS = [
-    'app.abgbanders.com',
-    'www.app.abgbanders.com',
-    '217.216.92.156',
-    'localhost',
-    '127.0.0.1'
+    host.strip()
+    for host in os.getenv(
+        'ALLOWED_HOSTS',
+        'app.abgbanders.com,www.app.abgbanders.com,217.216.92.156,localhost,127.0.0.1',
+    ).split(',')
+    if host.strip()
 ]
+if '*' in ALLOWED_HOSTS:
+    raise ImproperlyConfigured("ALLOWED_HOSTS must not contain '*'.")
+
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 # ==========================================
 # 3. APLICACIONES (MFA NATIVO ALLAUTH V6)
@@ -70,6 +77,7 @@ INSTALLED_APPS = [
     'proyectoBanders.pagos',
     'proyectoBanders.busqueda',
     'proyectoBanders.asistente_ia',
+    'proyectoBanders.backoffice',
 ]
 
 SITE_ID = 1
@@ -121,11 +129,11 @@ WSGI_APPLICATION = 'proyectoBanders.config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'config',
-        'USER': 'postgres',
-        'PASSWORD': '1910',
-        'HOST': 'localhost',
-        'PORT': '5432',
+        'NAME': os.getenv('DB_NAME', 'config'),
+        'USER': os.getenv('DB_USER', 'postgres'),
+        'PASSWORD': os.getenv('DB_PASSWORD', os.getenv('POSTGRES_PASSWORD', '')),
+        'HOST': os.getenv('DB_HOST', 'localhost'),
+        'PORT': os.getenv('DB_PORT', '5432'),
     }
 }
 
@@ -174,12 +182,17 @@ STATICFILES_DIRS = [os.path.join(BASE_DIR, 'proyectoBanders', 'static')]
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+PRIVATE_ASSISTANT_MEDIA_ROOT = os.getenv(
+    'PRIVATE_ASSISTANT_MEDIA_ROOT',
+    os.path.join(BASE_DIR, 'private_media'),
+)
 
 # ==========================================
 # 11. REDIRECCIONES Y MENSAJES
 # ==========================================
 LOGIN_REDIRECT_URL = 'dashboard:index'
 LOGOUT_REDIRECT_URL = 'account_login'
+ACCOUNT_LOGOUT_REDIRECT_URL = 'account_login'
 
 MESSAGE_TAGS = {
     messages.DEBUG: 'secondary',
@@ -192,44 +205,43 @@ MESSAGE_TAGS = {
 # 12. CORREO ELECTRÓNICO (SMTP GMAIL)
 # ==========================================
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '465'))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'False').strip().lower() in {'1', 'true', 'yes'}
+EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', 'True').strip().lower() in {'1', 'true', 'yes'}
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured('EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be enabled.')
 
-# CAMBIO AQUÍ: Del 587 al 465
-EMAIL_PORT = 465
-
-# CAMBIO AQUÍ: TLS en False y SSL en True
-EMAIL_USE_TLS = False
-EMAIL_USE_SSL = True
-
-EMAIL_HOST_USER = 'consorciojuridicobanders@gmail.com'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'consorciojuridicobanders@gmail.com')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
-DEFAULT_FROM_EMAIL = 'consorciojuridicobanders@gmail.com'
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
 ACCOUNT_EMAIL_SUBJECT_PREFIX = '[Banders Law] '
 
 # ==========================================
 # 13. SEGURIDAD DE RED Y SSL (PRO)
 # ==========================================
 if not DEBUG:
-    # Confianza en el proxy de Nginx
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-
-    # Forzar HTTPS en todo el sitio
-    SECURE_SSL_REDIRECT = True
-
-    # Protección de Cookies
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-
-    # Cabeceras de seguridad extra
-    SECURE_HSTS_SECONDS = 31536000 # 1 año
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True').strip().lower() in {
+        '1', 'true', 'yes',
+    }
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '0'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = (
+        os.getenv('SECURE_HSTS_INCLUDE_SUBDOMAINS', 'False').strip().lower()
+        in {'1', 'true', 'yes'}
+    )
+    SECURE_HSTS_PRELOAD = (
+        os.getenv('SECURE_HSTS_PRELOAD', 'False').strip().lower()
+        in {'1', 'true', 'yes'}
+    )
     SECURE_CONTENT_TYPE_NOSNIFF = True
-
-    # Orígenes de confianza para CSRF
     CSRF_TRUSTED_ORIGINS = [
-        'https://app.abgbanders.com',
-        'https://www.app.abgbanders.com',
+        origin.strip()
+        for origin in os.getenv(
+            'CSRF_TRUSTED_ORIGINS',
+            'https://app.abgbanders.com,https://www.app.abgbanders.com',
+        ).split(',')
+        if origin.strip()
     ]
 
 # Configuración UI

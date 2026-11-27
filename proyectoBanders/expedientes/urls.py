@@ -7,6 +7,9 @@ urlpatterns = [
     # Vista principal y creación
     path('', views.lista_expedientes, name='lista_expedientes'),
     path('nuevo/', views.lista_expedientes, name='create'),
+    path('<int:pk>/', views.detalle_expediente, name='detail'),
+    path('<int:pk>/editar/', views.editar_expediente, name='editar_expediente'),
+    path('<int:pk>/descargar/', views.descargar_expediente, name='descargar_expediente'),
 
     # --- CAMBIO DE ESTADO (ABIERTO / CERRADO) ---
     # Esta ruta es la que usa el botón dinámico del calendario y la lista

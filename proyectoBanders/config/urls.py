@@ -1,4 +1,3 @@
-from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.views.generic import RedirectView
@@ -6,7 +5,7 @@ from django.views.generic import RedirectView
 from proyectoBanders.abogados.views import media_protegido, espera_aprobacion_view
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path('backoffice/', include('proyectoBanders.backoffice.urls', namespace='backoffice')),
 
     # --- SEGURIDAD MFA NATIVA ---
     path('accounts/', include('allauth.urls')),
@@ -34,6 +33,3 @@ urlpatterns = [
 if settings.DEBUG:
     from django.conf.urls.static import static
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
-    # Importante: No servimos MEDIA directamente si queremos que media_protegido funcione
-    # Pero para desarrollo, se suele dejar así:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

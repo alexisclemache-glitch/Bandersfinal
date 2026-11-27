@@ -25,6 +25,9 @@ class UsuarioCustom(AbstractUser):
         ('psicologo', 'Psicólogo'),
         ('administrador', 'Administrador'),
         ('marketing', 'Marketing'),
+        ('inmobiliaria', 'Inmobiliaria'),
+        ('migracion', 'Migración'),
+        ('ventas', 'Ventas'),
     ]
 
     rol = models.CharField(

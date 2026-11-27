@@ -29,13 +29,7 @@ urlpatterns = [
     path('perfil/editar/<int:pk>/', views.PerfilUpdateView.as_view(), name='abogado_update'),
 
     # ==========================================
-    # 3. ACCIONES ADMINISTRATIVAS (EXCLUSIVO DR. CRISTIAN)
-    # ==========================================
-    path('colaborador/toggle/<int:pk>/', views.colaborador_toggle, name='colaborador_toggle'),
-    path('colaborador/eliminar/<int:pk>/', views.colaborador_delete, name='colaborador_delete'),
-
-    # ==========================================
-    # 4. GESTIÓN DE CONTENIDO (ELIMINACIÓN)
+    # 3. GESTIÓN DE CONTENIDO
     # ==========================================
     path('nota/borrar/<int:pk>/', views.nota_keep_delete, name='nota_delete'),
     path('archivo/borrar/<int:pk>/', views.documento_adjunto_delete, name='documento_delete'),

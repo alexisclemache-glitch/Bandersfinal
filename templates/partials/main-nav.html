@@ -56,6 +56,13 @@
                     <i class="ri-scales-3-line me-3 fs-18"></i> Directorio Abogados
                 </a>
             </li>
+            {% if user.is_superuser %}
+            <li class="nav-item">
+                <a class="nav-link d-flex align-items-center py-2 px-3 rounded-3 mb-1 text-white opacity-75" href="{% url 'backoffice:index' %}" style="font-size: 14px;">
+                    <i class="ri-shield-user-line me-3 fs-18"></i> Back Office
+                </a>
+            </li>
+            {% endif %}
             <li class="nav-item">
                 <a class="nav-link d-flex align-items-center py-2 px-3 rounded-3 mb-1 text-white opacity-75" href="{% url 'clientes:list' %}" style="font-size: 14px;">
                     <i class="ri-user-shared-2-line me-3 fs-18"></i> Clientes

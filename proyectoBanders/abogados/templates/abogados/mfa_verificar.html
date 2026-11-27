@@ -1,39 +1,46 @@
-{% extends 'base.html' %}
-{% block content %}
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow-lg border-0">
-                <div class="card-body p-5 text-center">
-                    <h2 class="fw-bold mb-4">Verificación de Identidad</h2>
+{% extends "account/base_auth.html" %}
 
-                    {% if not mfa_configurado %}
-                        <p class="text-muted">Escanee este código con <b>Google Authenticator</b> para vincular su cuenta del Consorcio.</p>
-                        <img src="{% url 'abogados:qr_code_image' %}" class="img-fluid mb-4" style="max-width: 200px;">
-                    {% else %}
-                        <div class="mb-4">
-                            <i class="fas fa-shield-alt fa-3x text-primary"></i>
-                        </div>
-                        <p>Ingrese el código de 6 dígitos de su aplicación.</p>
-                    {% endif %}
+{% block title %}Verificación MFA | Banders{% endblock %}
 
-                    <form method="POST">
-                        {% csrf_token %}
-                        <div class="mb-3">
-                            <input type="text" name="otp_token" class="form-control form-control-lg text-center"
-                                   placeholder="000000" maxlength="6" autofocus required autocomplete="off">
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-lg w-100">Verificar Ahora</button>
-                    </form>
-
-                    {% if messages %}
-                        {% for message in messages %}
-                            <div class="alert alert-{{ message.tags }} mt-3">{{ message }}</div>
-                        {% endfor %}
-                    {% endif %}
-                </div>
-            </div>
-        </div>
+{% block auth_content %}
+<header class="text-center mb-4">
+    <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 56px; height: 56px;">
+        <i class="ri-shield-keyhole-line fs-3"></i>
     </div>
+    <h1 class="h3 mb-2">Verificación de identidad</h1>
+    {% if mfa_configurado %}
+        <p class="text-muted mb-0">Ingresa el código actual de 6 dígitos de tu aplicación Authenticator.</p>
+    {% else %}
+        <p class="text-muted mb-0">Escanea el código QR con Google Authenticator o una aplicación TOTP compatible.</p>
+    {% endif %}
+</header>
+
+{% if not mfa_configurado %}
+<div class="text-center mb-4">
+    <img src="{% url 'abogados:qr_code_image' %}" class="img-fluid border rounded-3 p-2" style="width: min(100%, 220px);" alt="Código QR de configuración MFA">
 </div>
+{% endif %}
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }}" role="alert">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+    <label class="form-label" for="otp-token">Código de verificación</label>
+    <input id="otp-token" type="text" name="otp_token" class="form-control text-center fs-4 letter-spacing-code"
+           inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"
+           placeholder="000000" autofocus required>
+    <button type="submit" class="btn btn-primary w-100 mt-3">Verificar y continuar</button>
+</form>
+
+<div class="small text-muted text-center mt-4">
+    No compartas tu código de verificación con nadie.
+</div>
+
+<style>
+    .letter-spacing-code { letter-spacing: .45rem; }
+</style>
 {% endblock %}

@@ -1,7 +1,9 @@
 import os
-from django.db import models
+from django.db import models, transaction
 from django.conf import settings
 from django.db.models import Sum
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 
@@ -53,6 +55,13 @@ class Pago(models.Model):
     class Meta:
         app_label = 'pagos'  # Ayuda a Django a identificar la app
         ordering = ['-fecha_creacion']
+        indexes = [
+            models.Index(
+                fields=['transaccion_id'],
+                name='pago_txn_prefix',
+                opclasses=['varchar_pattern_ops'],
+            ),
+        ]
 
     def __str__(self):
         return f"{self.transaccion_id} - {self.expediente.cliente.nombre}"
@@ -125,3 +134,13 @@ class Abono(models.Model):
         pago = self.pago_asociado
         super().delete(*args, **kwargs)
         pago.actualizar_estado()
+
+
+@receiver(post_delete, sender=Abono)
+def remove_abono_receipt(sender, instance, **kwargs):
+    if instance.comprobante_file:
+        storage = instance.comprobante_file.storage
+        file_name = instance.comprobante_file.name
+        transaction.on_commit(
+            lambda storage=storage, file_name=file_name: storage.delete(file_name)
+        )

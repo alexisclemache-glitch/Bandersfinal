@@ -1,9 +1,11 @@
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.db.models import Q
+from django.contrib.auth.decorators import login_required
 from proyectoBanders.expedientes.models import Expediente
 from proyectoBanders.pagos.models import Pago
 
+@login_required
 def realizar_busqueda(request):
     query = request.GET.get('q', '').strip()
 

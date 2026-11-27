@@ -1,0 +1,55 @@
+{% extends "vertical.html" %}
+
+{% block title %}Editar {{ expediente.titulo }} | Banders{% endblock %}
+
+{% block extra_css %}
+<style>
+    .expediente-edit-page { max-width: 1000px; padding-top: 5rem !important; padding-bottom: 3rem; }
+    .expediente-edit-card { border: 0; border-radius: 1.25rem; box-shadow: 0 12px 32px rgba(15, 23, 42, .06); }
+    @media (max-width: 767.98px) { .expediente-edit-page { padding-top: 4.5rem !important; } }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<main class="container-fluid expediente-edit-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-primary text-uppercase fw-bold small mb-1">Expediente</p>
+            <h1 class="h2 fw-bold mb-0">Editar datos del caso</h1>
+        </div>
+        <a href="{% url 'expedientes:detail' expediente.pk %}" class="btn btn-outline-secondary rounded-pill">
+            Volver al expediente
+        </a>
+    </div>
+
+    <section class="card expediente-edit-card">
+        <div class="card-body p-4 p-lg-5">
+            <form method="post">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+                <div class="row g-3">
+                    {% for field in form %}
+                    <div class="{% if field.name == 'descripcion' %}col-12{% else %}col-md-6{% endif %}">
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="d-flex flex-wrap gap-2 justify-content-end mt-4">
+                    <a href="{% url 'expedientes:detail' expediente.pk %}" class="btn btn-light rounded-pill px-4">
+                        Cancelar
+                    </a>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">
+                        Guardar cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+</main>
+{% endblock page_content %}

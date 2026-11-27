@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models.functions import Lower
 from .models import Cliente  # Cliente sí está en esta carpeta
 
 # --- IMPORTACIÓN CRÍTICA ---
@@ -37,6 +38,35 @@ class ClienteForm(forms.ModelForm):
             }),
             'estado_operativo': forms.Select(attrs={'class': 'form-select rounded-3 bg-light border-0 px-3'}),
         }
+
+    def clean_nombre(self):
+        return self.cleaned_data['nombre'].strip().upper()
+
+    def clean_apellido(self):
+        return self.cleaned_data['apellido'].strip().upper()
+
+    def clean_rut(self):
+        rut = self.cleaned_data['rut'].strip().upper()
+        existing = Cliente.objects.filter(rut__iexact=rut)
+        if self.instance.pk:
+            existing = existing.exclude(pk=self.instance.pk)
+        if existing.exists():
+            raise forms.ValidationError('Ya existe un cliente con esta cédula / RUC.')
+        return rut
+
+    def clean_email(self):
+        email = (self.cleaned_data.get('email') or '').strip().lower()
+        if not email:
+            return None
+
+        existing = Cliente.objects.annotate(email_normalizado=Lower('email')).filter(
+            email_normalizado=email
+        )
+        if self.instance.pk:
+            existing = existing.exclude(pk=self.instance.pk)
+        if existing.exists():
+            raise forms.ValidationError('Este correo ya está registrado para otro cliente.')
+        return email
 
 
 class ExpedienteForm(forms.ModelForm):

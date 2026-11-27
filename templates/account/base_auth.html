@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/banders-auth.css' %}">
+{% endblock %}
+
+{% block content %}
+<main class="banders-auth-page">
+    <div class="banders-auth-wrap">
+        <a href="/" class="banders-auth-brand" aria-label="Banders, inicio">
+            <img src="{% static 'images/logo-light.png' %}" alt="Banders">
+        </a>
+        <section class="banders-auth-card">
+            {% block auth_content %}{% endblock %}
+        </section>
+        <footer class="banders-auth-footer">
+            &copy; 2026 Consorcio Jurídico Contable Banders
+        </footer>
+    </div>
+</main>
+{% endblock %}
