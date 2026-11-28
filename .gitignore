@@ -8,7 +8,7 @@ local_settings.py
 media/
 private_media/
 perfiles/
-clientes/
+/clientes/
 
 # Entornos Virtuales
 venv/
