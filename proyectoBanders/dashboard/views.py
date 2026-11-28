@@ -93,7 +93,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             'total_clientes': total_clientes,
             'total_recaudado': total_recaudado,
             'total_por_cobrar': total_por_cobrar,
-            'casos_recientes': exp_qs.order_by('-id')[:6],
+            'casos_recientes': exp_qs.order_by('-id')[:5],
             'audiencias_proximas': audiencias_proximas,
             'eventos_json': json.dumps(eventos_lista),
         })
