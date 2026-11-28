@@ -30,13 +30,14 @@
                         <h4 class="fw-bold text-uppercase text-primary">Verificación de Cuenta</h4>
 
                         {% if confirmation %}
-                            <p class="text-muted">Hola, <b>{{ confirmation.email_address.user.username }}</b>. Estás a un paso de activar tu acceso en el <b>Consorcio Jurídico Banders</b>.</p>
+                            <p class="text-muted">Confirma el correo de <b>{{ confirmation.email_address.email }}</b>. Después, un superusuario revisará tu solicitud de acceso.</p>
+                            <p class="small text-muted" aria-live="polite">Confirmando tu correo...</p>
 
-                            <form method="post" action="{% url 'account_confirm_email' confirmation.key %}">
+                            <form id="email-confirm-form" method="post" action="{% url 'account_confirm_email' confirmation.key %}">
                                 {% csrf_token %}
                                 <div class="d-grid mt-4">
                                     <button class="btn btn-primary btn-lg fw-bold shadow-sm rounded-pill py-3" type="submit">
-                                        CONFIRMAR Y ACTIVAR ACCESO
+                                        CONFIRMAR CORREO
                                     </button>
                                 </div>
                             </form>
@@ -61,6 +62,21 @@
         </div>
     </div>
 </div>
+
+{% if confirmation %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const form = document.getElementById("email-confirm-form");
+        if (form) {
+            if (typeof form.requestSubmit === "function") {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        }
+    });
+</script>
+{% endif %}
 
 <style>
     .auth-bg-custom {

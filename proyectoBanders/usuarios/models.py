@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext_lazy as _
 from django.db.models.signals import post_save
@@ -59,8 +60,29 @@ class UsuarioCustom(AbstractUser):
         verbose_name = "Usuario del Consorcio"
         verbose_name_plural = "Usuarios del Consorcio"
         ordering = ['-date_joined']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['rol'],
+                condition=Q(rol='administrador'),
+                name='usuarios_one_admin_role',
+            ),
+            models.UniqueConstraint(
+                fields=['is_superuser'],
+                condition=Q(is_superuser=True),
+                name='usuarios_one_superuser',
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(is_superuser=True, rol='administrador')
+                    | (Q(is_superuser=False) & ~Q(rol='administrador'))
+                ),
+                name='usuarios_admin_pair',
+            ),
+        ]
 
     def save(self, *args, **kwargs):
+        if self.is_superuser:
+            self.rol = 'administrador'
         # NORMALIZACIÓN: Forzamos que el username sea siempre el email
         # Esto previene errores de integridad en el login de Allauth
         if self.email:

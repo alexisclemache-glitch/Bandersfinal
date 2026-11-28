@@ -1,3 +1,4 @@
+import logging
 from functools import wraps
 from smtplib import SMTPException
 
@@ -20,6 +21,7 @@ from .forms import CollaboratorAdminForm
 from .models import DeletionRequest
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 def superuser_required(view_func):
@@ -173,10 +175,18 @@ def send_password_reset(request, pk):
             request=request,
             use_https=request.is_secure(),
             subject_template_name="registration/password_reset_subject.txt",
-            email_template_name="registration/password_reset_email.html",
+            email_template_name="registration/password_reset_email.txt",
+            html_email_template_name="registration/password_reset_email.html",
         )
-    except SMTPException:
-        messages.error(request, "No se pudo enviar el correo de restablecimiento.")
+    except (SMTPException, OSError):
+        logger.exception(
+            "Password reset email delivery failed for user id %s",
+            collaborator.pk,
+        )
+        messages.error(
+            request,
+            "No se pudo enviar el correo de restablecimiento. Revisa la configuración del correo.",
+        )
     else:
         messages.success(
             request,

@@ -1,15 +1,19 @@
-from types import SimpleNamespace
+import re
 from decimal import Decimal
+from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.exceptions import PermissionDenied
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from proyectoBanders.clientes.models import Cliente
 from proyectoBanders.expedientes.models import Expediente
 from proyectoBanders.pagos.models import Abono, Pago
 
+from .forms import CollaboratorAdminForm
 from .models import DeletionRequest
 from .services import queue_deletion_request
 from .views import index, review_deletion_request
@@ -75,6 +79,16 @@ class DeletionApprovalTests(TestCase):
         session = self.client.session
         session["mfa_authenticated"] = True
         session.save()
+
+    def test_backoffice_cannot_assign_administrator_role_to_collaborator(self):
+        form = CollaboratorAdminForm(instance=self.requester)
+        self.assertNotIn(
+            "administrador",
+            [value for value, _label in form.fields["rol"].choices],
+        )
+
+        admin_form = CollaboratorAdminForm(instance=self.superuser)
+        self.assertTrue(admin_form.fields["rol"].disabled)
 
     def test_only_superuser_can_approve_a_deletion(self):
         deletion_request, _ = queue_deletion_request(self.expediente, self.requester)
@@ -159,3 +173,40 @@ class DeletionApprovalTests(TestCase):
         self.assertContains(response, "ANA PEREZ")
         self.assertContains(response, "$25.00")
         self.assertContains(response, "Case Worker")
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_backoffice_password_reset_email_link_changes_password(self):
+        self.login_with_mfa(self.superuser)
+
+        response = self.client.post(
+            reverse("backoffice:send_password_reset", args=[self.requester.pk])
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        match = re.search(r"https?://[^\s]+", mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        reset_path = urlsplit(match.group(0)).path
+
+        response = self.client.get(reset_path, follow=True)
+        self.assertContains(response, 'name="new_password1"')
+        confirm_path = response.request["PATH_INFO"]
+        new_password = "Banders-Reset-Password-2026!"
+        response = self.client.post(
+            confirm_path,
+            {
+                "new_password1": new_password,
+                "new_password2": new_password,
+            },
+        )
+
+        self.assertRedirects(response, reverse("password_reset_complete"))
+        self.requester.refresh_from_db()
+        self.assertTrue(self.requester.check_password(new_password))
+
+    def test_expired_password_reset_link_offers_a_new_request(self):
+        response = self.client.get(
+            reverse("password_reset_confirm", args=["invalid-uid", "invalid-token"])
+        )
+
+        self.assertContains(response, reverse("account_reset_password"))

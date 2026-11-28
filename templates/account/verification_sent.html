@@ -1,10 +1,17 @@
 {% extends "account/base_auth.html" %}
 {% load i18n %}
-{% block title %}{% trans "Solicitud enviada | Banders" %}{% endblock %}
+{% block title %}{% trans "Verifica tu correo | Banders" %}{% endblock %}
 {% block auth_content %}
 <header class="text-center">
-    <h1 class="h3">Solicitud enviada</h1>
-    <p class="text-muted">Tu solicitud está pendiente de revisión por el superusuario.</p>
+    <h1 class="h3">Verifica tu correo</h1>
+    <p class="text-muted">Te enviamos un enlace. Haz clic una vez para confirmar tu dirección de correo.</p>
+    <p class="text-muted">Después, el superusuario revisará tu solicitud. No podrás acceder al sistema hasta que la apruebe.</p>
+    <p class="small text-muted">Si no lo ves, revisa la carpeta de correo no deseado.</p>
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}" role="alert">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
     <a class="btn btn-primary w-100 mt-3" href="{% url 'account_login' %}">Volver al inicio de sesión</a>
 </header>
 {% endblock %}

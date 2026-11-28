@@ -39,6 +39,14 @@
     box-shadow: 0 1.5rem 4rem rgba(4, 13, 26, .24);
 }
 
+.banders-auth-card > header {
+    position: static;
+    top: auto;
+    z-index: auto;
+    padding-top: 0;
+    background: transparent;
+}
+
 .banders-auth-card h1,
 .banders-auth-card h2,
 .banders-auth-card h3,
@@ -80,13 +88,6 @@
 .banders-auth-card .btn-danger:hover,
 .banders-auth-card .banders-auth-submit:hover {
     background: #304474;
-}
-
-.banders-auth-footer {
-    padding: 1.25rem .5rem 0;
-    color: rgba(255, 255, 255, .72);
-    font-size: .8rem;
-    text-align: center;
 }
 
 .banders-auth-card .alert {

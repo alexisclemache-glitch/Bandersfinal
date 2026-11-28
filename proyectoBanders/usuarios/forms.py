@@ -8,7 +8,6 @@ ROLES_CHOICES = [
     ('abogado', _('Abogado')),
     ('psicologo', _('Psicólogo')),
     ('contador', _('Contador')),
-    ('administrador', _('Administrador')),
     ('marketing', _('Marketing')),
     ('inmobiliaria', _('Inmobiliaria')),
     ('migracion', _('Migración')),

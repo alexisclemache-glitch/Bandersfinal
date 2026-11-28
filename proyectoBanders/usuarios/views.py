@@ -36,24 +36,17 @@ class RegistroUsuarioView(SignupView):
     template_name = 'account/signup.html'
 
     def form_valid(self, form):
-        # Allauth realiza el guardado inicial (crea el usuario y hashes)
         response = super().form_valid(form)
-
-        # Obtenemos al usuario recién creado
         user = self.user
-
-        # Forzamos el estado de 'no aprobado' para la revisión de Dirección Jurídica
         user.esta_aprobado = False
-        # Mantenemos is_active=True para que pueda loguearse y ver la pantalla de 'Espera'
         user.is_active = True
         user.save()
 
         messages.success(
             self.request,
-            "Registro enviado con éxito. Su cuenta está en proceso de validación por la Dirección Jurídica."
+            "Solicitud registrada. Revisa tu correo y confirma la dirección; después, el superusuario revisará tu acceso."
         )
-        # Redirigimos explícitamente al login para que el mensaje de éxito sea visible
-        return redirect('account_login')
+        return response
 
 
 # ==========================================

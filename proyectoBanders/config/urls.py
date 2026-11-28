@@ -1,11 +1,22 @@
 from django.urls import path, include
 from django.conf import settings
+from django.contrib.auth import views as auth_views
 from django.views.generic import RedirectView
 # Importación limpia
 from proyectoBanders.abogados.views import media_protegido, espera_aprobacion_view
 
 urlpatterns = [
     path('backoffice/', include('proyectoBanders.backoffice.urls', namespace='backoffice')),
+    path(
+        'password/reset/<uidb64>/<token>/',
+        auth_views.PasswordResetConfirmView.as_view(),
+        name='password_reset_confirm',
+    ),
+    path(
+        'password/reset/complete/',
+        auth_views.PasswordResetCompleteView.as_view(),
+        name='password_reset_complete',
+    ),
 
     # --- SEGURIDAD MFA NATIVA ---
     path('accounts/', include('allauth.urls')),

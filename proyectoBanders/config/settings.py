@@ -152,7 +152,9 @@ AUTHENTICATION_BACKENDS = [
 ACCOUNT_ADAPTER = 'proyectoBanders.usuarios.adapter.AprobacionAdminAdapter'
 ACCOUNT_LOGIN_METHODS = {'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*', 'password2*']
-ACCOUNT_EMAIL_VERIFICATION = "none"
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_CONFIRM_EMAIL_ON_GET = False
+ACCOUNT_LOGIN_ON_SIGNUP = False
 
 ACCOUNT_FORMS = {
     'signup': 'proyectoBanders.usuarios.forms.UsuarioRegistroForm',
@@ -160,7 +162,6 @@ ACCOUNT_FORMS = {
 }
 
 ACCOUNT_SESSION_REMEMBER = True
-ACCOUNT_LOGIN_ON_SIGNUP = True
 
 # ==========================================
 # 9. MFA (MULTI-FACTOR AUTHENTICATION)

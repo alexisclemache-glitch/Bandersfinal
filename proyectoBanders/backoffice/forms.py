@@ -18,6 +18,14 @@ class CollaboratorAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.is_superuser:
+            self.fields["rol"].disabled = True
+        else:
+            self.fields["rol"].choices = [
+                choice
+                for choice in self.fields["rol"].choices
+                if choice[0] != "administrador"
+            ]
         perfil = Perfil.objects.filter(user=self.instance).first()
         self.fields["ciudad"].initial = perfil.ciudad if perfil else ""
         self.fields["ciudad"].widget.attrs.update(
