@@ -1,10 +1,17 @@
+from importlib import import_module
+from unittest.mock import patch
+
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.core import mail
-from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.db import IntegrityError, connection, transaction
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
+from allauth.core import context as allauth_context
+
+from .adapter import AprobacionAdminAdapter
 
 
 class SignupEmailVerificationTests(TestCase):
@@ -176,3 +183,74 @@ class GlobalFooterTests(TestCase):
             response.content.count(b"Todos los derechos reservados."),
             1,
         )
+
+
+class VerifiedAccountLoginAndTimeoutTests(TestCase):
+    def test_email_timeout_is_configured(self):
+        self.assertIsInstance(settings.EMAIL_TIMEOUT, int)
+        self.assertGreater(settings.EMAIL_TIMEOUT, 0)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_verified_existing_user_logs_in_directly_to_mfa_without_sending_email(self):
+        user = get_user_model().objects.create_user(
+            username="existing-verified",
+            email="existing-verified@example.com",
+            password="Banders-Existing-Password-2026!",
+            first_name="Existing",
+            last_name="User",
+            rol="abogado",
+            esta_aprobado=True,
+        )
+        EmailAddress.objects.create(
+            user=user,
+            email=user.email,
+            primary=True,
+            verified=True,
+        )
+
+        response = self.client.post(
+            reverse("account_login"),
+            {"login": user.email, "password": "Banders-Existing-Password-2026!"},
+            follow=True,
+        )
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertRedirects(response, reverse("abogados:mfa_verificar"))
+
+    def test_migration_marks_existing_users_as_verified(self):
+        user = get_user_model().objects.create_user(
+            username="legacy-user",
+            email="Legacy-User@example.com",
+            password="Banders-Legacy-Password-2026!",
+            first_name="Legacy",
+            last_name="User",
+            rol="abogado",
+            esta_aprobado=True,
+        )
+        migration_module = import_module(
+            "proyectoBanders.usuarios.migrations.0010_verify_existing_account_emails"
+        )
+        from django.apps import apps
+
+        with connection.schema_editor() as schema_editor:
+            migration_module.verify_existing_account_emails(apps, schema_editor)
+
+        address = EmailAddress.objects.get(user=user, email="legacy-user@example.com")
+        self.assertTrue(address.verified)
+        self.assertTrue(address.primary)
+
+    def test_adapter_send_mail_handles_smtp_timeout_without_crashing(self):
+        request = RequestFactory().post(reverse("account_login"))
+
+        with allauth_context.request_context(request), patch(
+            "allauth.account.adapter.DefaultAccountAdapter.send_mail",
+            side_effect=TimeoutError("SMTP timed out"),
+        ), patch("django.contrib.messages.warning") as warning_mock:
+            adapter = AprobacionAdminAdapter()
+            adapter.send_mail(
+                "account/email/email_confirmation",
+                "timeout@example.com",
+                {},
+            )
+
+        warning_mock.assert_called_once()
