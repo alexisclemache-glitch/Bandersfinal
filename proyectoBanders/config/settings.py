@@ -187,6 +187,8 @@ PRIVATE_ASSISTANT_MEDIA_ROOT = os.getenv(
     'PRIVATE_ASSISTANT_MEDIA_ROOT',
     os.path.join(BASE_DIR, 'private_media'),
 )
+DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 # ==========================================
 # 11. REDIRECCIONES Y MENSAJES

@@ -1,7 +1,7 @@
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
 from .models import Perfil, DocumentoAdjunto, NotaKeep
-from proyectoBanders.file_validation import validate_document_upload
+from proyectoBanders.file_validation import optimize_uploaded_image, validate_document_upload
 
 class PerfilForm(forms.ModelForm):
     """Formulario para actualizar los datos del abogado, incluyendo fotos."""
@@ -43,6 +43,18 @@ class PerfilForm(forms.ModelForm):
             'portada': forms.FileInput(attrs={'class': 'form-control'}),
             'hoja_vida': forms.FileInput(attrs={'class': 'form-control'}),
         }
+
+    def clean_foto(self):
+        archivo = self.cleaned_data.get('foto')
+        if isinstance(archivo, UploadedFile):
+            return optimize_uploaded_image(archivo, max_size=(600, 600))
+        return archivo
+
+    def clean_portada(self):
+        archivo = self.cleaned_data.get('portada')
+        if isinstance(archivo, UploadedFile):
+            return optimize_uploaded_image(archivo, max_size=(1600, 600))
+        return archivo
 
     def clean_hoja_vida(self):
         archivo = self.cleaned_data.get('hoja_vida')

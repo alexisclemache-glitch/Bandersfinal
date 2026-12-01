@@ -1,10 +1,12 @@
+import io
 import os
 import zipfile
 
 from django.core.exceptions import ValidationError
-from PIL import Image, UnidentifiedImageError
+from django.core.files.uploadedfile import InMemoryUploadedFile
+from PIL import Image, ImageOps, UnidentifiedImageError
 
-MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+MAX_UPLOAD_SIZE = 25 * 1024 * 1024
 DOCUMENT_EXTENSIONS = {".pdf", ".doc", ".docx"}
 IMAGE_FORMATS = {
     ".jpg": "JPEG",
@@ -16,7 +18,7 @@ IMAGE_FORMATS = {
 
 def validate_document_upload(upload):
     if upload.size > MAX_UPLOAD_SIZE:
-        raise ValidationError("El archivo no puede superar 10 MB.")
+        raise ValidationError("El archivo no puede superar 25 MB.")
 
     extension = os.path.splitext(upload.name)[1].lower()
     if extension in IMAGE_FORMATS:
@@ -49,7 +51,7 @@ def validate_document_upload(upload):
 
 def validate_image_upload(upload):
     if upload.size > MAX_UPLOAD_SIZE:
-        raise ValidationError("La imagen no puede superar 10 MB.")
+        raise ValidationError("La imagen no puede superar 25 MB.")
 
     extension = os.path.splitext(upload.name)[1].lower()
     expected_format = IMAGE_FORMATS.get(extension)
@@ -71,3 +73,32 @@ def validate_image_upload(upload):
         raise ValidationError("El archivo no es una imagen válida.") from exc
     finally:
         upload.seek(0)
+
+
+def optimize_uploaded_image(upload, max_size=(600, 600), quality=82):
+    """Valida, corrige orientación, redimensiona y convierte la imagen a WebP ligero."""
+    validate_image_upload(upload)
+
+    upload.seek(0)
+    with Image.open(upload) as image:
+        transposed = ImageOps.exif_transpose(image)
+        has_alpha = transposed.mode in ("RGBA", "LA") or (
+            transposed.mode == "P" and "transparency" in transposed.info
+        )
+        converted = transposed.convert("RGBA" if has_alpha else "RGB")
+        converted.thumbnail(max_size, Image.Resampling.LANCZOS)
+
+        buffer = io.BytesIO()
+        converted.save(buffer, format="WEBP", quality=quality, method=4)
+
+    size = buffer.tell()
+    buffer.seek(0)
+    base_name = os.path.splitext(os.path.basename(upload.name))[0] or "imagen"
+    return InMemoryUploadedFile(
+        file=buffer,
+        field_name=getattr(upload, "field_name", None),
+        name=f"{base_name}.webp",
+        content_type="image/webp",
+        size=size,
+        charset=None,
+    )

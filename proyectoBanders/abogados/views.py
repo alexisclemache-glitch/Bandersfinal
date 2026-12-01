@@ -9,16 +9,29 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.urls import reverse_lazy
 from django.contrib.auth import get_user_model
-from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.db.models import Count
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpResponse,
+    HttpResponseForbidden,
+    HttpResponseNotModified,
+    JsonResponse,
+)
 from django.views.decorators.http import require_POST
+from django.views.static import was_modified_since
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils.http import http_date
 
 # Importamos modelos y formularios locales
 from .models import Perfil, DocumentoAdjunto, NotaKeep
 from .forms import PerfilForm, DocumentoForm, NotaKeepForm
-from proyectoBanders.file_validation import validate_document_upload, validate_image_upload
+from proyectoBanders.file_validation import (
+    optimize_uploaded_image,
+    validate_document_upload,
+)
 
 User = get_user_model()
 
@@ -118,10 +131,15 @@ class ColaboradoresListView(LoginRequiredMixin, ListView):
     context_object_name = 'colaboradores'
 
     def get_queryset(self):
-        return Perfil.objects.select_related('user').filter(
-            user__esta_aprobado=True,
-            user__is_active=True
-        ).order_by('user__first_name')
+        return (
+            Perfil.objects.select_related('user')
+            .filter(
+                user__esta_aprobado=True,
+                user__is_active=True,
+            )
+            .annotate(total_documentos=Count('documentos'))
+            .order_by('user__first_name')
+        )
 
 
 class PerfilDetailView(LoginRequiredMixin, DetailView):
@@ -164,11 +182,16 @@ class PerfilDetailView(LoginRequiredMixin, DetailView):
                     )
                 messages.warning(request, message)
                 return redirect('abogados:perfil_detail', pk=self.object.pk)
+            optimized_images = {}
+            image_limits = {'foto': (600, 600), 'portada': (1600, 600)}
             try:
-                for field_name in ('foto', 'portada'):
+                for field_name, max_size in image_limits.items():
                     image = request.FILES.get(field_name)
                     if image:
-                        validate_image_upload(image)
+                        optimized_images[field_name] = optimize_uploaded_image(
+                            image,
+                            max_size=max_size,
+                        )
                 hoja_vida = request.FILES.get('hoja_vida')
                 if hoja_vida:
                     validate_document_upload(hoja_vida)
@@ -182,9 +205,12 @@ class PerfilDetailView(LoginRequiredMixin, DetailView):
                 messages.error(request, message)
                 return redirect('abogados:perfil_detail', pk=self.object.pk)
 
-            if 'foto' in request.FILES: self.object.foto = request.FILES['foto']
-            if 'portada' in request.FILES: self.object.portada = request.FILES['portada']
-            if 'hoja_vida' in request.FILES: self.object.hoja_vida = request.FILES['hoja_vida']
+            if 'foto' in optimized_images:
+                self.object.foto = optimized_images['foto']
+            if 'portada' in optimized_images:
+                self.object.portada = optimized_images['portada']
+            if 'hoja_vida' in request.FILES:
+                self.object.hoja_vida = request.FILES['hoja_vida']
             self.object.save()
             if is_ajax:
                 portada_url = (
@@ -347,8 +373,9 @@ def media_protegido(request, ruta_archivo):
     ext = os.path.splitext(full_path)[1].lower()
     es_imagen = ext in ['.jpg', '.jpeg', '.png', '.webp']
 
-    # Si es imagen, se muestra; si es PDF u otro, se descarga
+    # Si es imagen, se muestra con caché privada en el navegador; si es PDF u otro, se descarga
     content_type = None
+    statobj = None
     if es_imagen:
         content_type = {
             '.jpg': 'image/jpeg',
@@ -356,6 +383,15 @@ def media_protegido(request, ruta_archivo):
             '.png': 'image/png',
             '.webp': 'image/webp',
         }[ext]
+        statobj = os.stat(full_path)
+        if not was_modified_since(
+            request.META.get('HTTP_IF_MODIFIED_SINCE'),
+            statobj.st_mtime,
+        ):
+            not_modified = HttpResponseNotModified()
+            not_modified['Cache-Control'] = 'private, max-age=3600'
+            not_modified['Last-Modified'] = http_date(statobj.st_mtime)
+            return not_modified
 
     response = FileResponse(
         open(full_path, 'rb'),
@@ -363,4 +399,7 @@ def media_protegido(request, ruta_archivo):
         content_type=content_type,
     )
     response['X-Content-Type-Options'] = 'nosniff'
+    if statobj is not None:
+        response['Last-Modified'] = http_date(statobj.st_mtime)
+        response['Cache-Control'] = 'private, max-age=3600'
     return response
